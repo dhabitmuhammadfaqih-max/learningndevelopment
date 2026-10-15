@@ -166,8 +166,8 @@
                                                 <p class="text-xs text-slate-400 mt-0.5">{{ \App\Models\OfficialEvaluation::DESCRIPTIONS[$key] }}</p>
                                             </td>
                                             <td class="px-4 py-3 align-top text-slate-600 whitespace-nowrap">{{ rtrim(rtrim(number_format($bobot, 1), '0'), '.') }}%</td>
-                                            <td class="px-4 py-3 align-top font-semibold text-slate-700">{{ $evaluation->$key }}</td>
-                                            <td class="px-4 py-3 align-top text-slate-500">{{ number_format($evaluation->$key * ($bobot / 100), 0) }} poin</td>
+                                            <td class="px-4 py-3 align-top font-semibold text-slate-700">{{ $evaluation->isSkala4() ? $evaluation->$key . '/4' : $evaluation->$key }}</td>
+                                            <td class="px-4 py-3 align-top text-slate-500">{{ number_format(($evaluation->isSkala4() ? $evaluation->$key / 4 * 100 : $evaluation->$key) * ($bobot / 100), 0) }} poin</td>
                                         </tr>
                                     @endforeach
                                 </tbody>

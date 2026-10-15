@@ -562,6 +562,10 @@ class OfficialController extends Controller
             return $error;
         }
 
+        if ($notesError = $this->missingNotesError($request, null)) {
+            return $notesError;
+        }
+
         $signaturePath = AccountSignature::copyFor(Auth::user(), "evaluation_{$employee->id}_" . Auth::id());
 
         $score = Evaluation::calculateScore($validated);
@@ -576,7 +580,7 @@ class OfficialController extends Controller
             : null;
 
         try {
-            Evaluation::create([
+            $evaluation = Evaluation::create([
                 'employee_id'                 => $employee->id,
                 'official_id'                 => Auth::id(),
                 'tahun'                       => $tahunIni,
@@ -590,6 +594,7 @@ class OfficialController extends Controller
                 'kerajinan'                   => $validated['kerajinan'],
                 'kerjasama'                   => $validated['kerjasama'],
                 'score'                       => $score,
+                'rubrik_versi'                => 'skala4',
                 'feedback'                    => $validated['feedback'],
                 'teguran'                     => $teguranValue,
                 'recommendation'              => $recommendationValue,
@@ -609,6 +614,8 @@ class OfficialController extends Controller
             return back()->with('success', 'Pegawai ini sudah pernah Anda nilai sebelumnya.');
         }
 
+        $this->saveEvaluationNotes($request, $evaluation);
+
         // Kirim notifikasi FCM ke Atasan Penilai bahwa Tanggapan Atasan
         // untuk pegawai ini kini sudah bisa mulai diisi. Dilakukan
         // SETELAH tersimpan - notifikasi bersifat tambahan, bukan blocking.
@@ -620,6 +627,91 @@ class OfficialController extends Controller
             ->triggerNilaiMunculPegawai($employee, $score);
 
         return back()->with('success', 'Penilaian berhasil disimpan. Nilai akhir: '.$score);
+    }
+
+    /**
+     * Simpan catatan per aspek (teks dan/atau satu file bukti, disk
+     * 'private'). File baru menggantikan file lama; centang "hapus file"
+     * menghapus file lama tanpa pengganti. Aspek tanpa teks & file
+     * dihapus barisnya.
+     */
+    /**
+     * Tiap aspek WAJIB punya catatan tulisan ATAU file bukti (salah satu
+     * cukup). Pada edit, file lama yang tidak dihapus dihitung sebagai
+     * sudah ada.
+     */
+    private function missingNotesError(Request $request, ?Evaluation $evaluation)
+    {
+        $existing = $evaluation ? $evaluation->notes()->get()->keyBy('aspek') : collect();
+        $errors = [];
+
+        foreach (Evaluation::WEIGHTS as $aspek => $_) {
+            $text = trim((string) $request->input("catatan.$aspek", ''));
+            $adaFileBaru = $request->hasFile("catatan_file.$aspek");
+            $adaFileLama = $existing->get($aspek)?->file_path && ! $request->input("hapus_file.$aspek");
+
+            if ($text === '' && ! $adaFileBaru && ! $adaFileLama) {
+                $errors["catatan.$aspek"] = 'Isi catatan atau unggah file bukti untuk aspek ' . Evaluation::LABELS[$aspek] . '.';
+            }
+        }
+
+        return $errors ? back()->withErrors($errors)->withInput() : null;
+    }
+
+    private function saveEvaluationNotes(Request $request, Evaluation $evaluation): void
+    {
+        foreach (array_keys(Evaluation::WEIGHTS) as $aspek) {
+            $text = trim((string) $request->input("catatan.$aspek", ''));
+            $file = $request->file("catatan_file.$aspek");
+            $hapus = (bool) $request->input("hapus_file.$aspek");
+
+            $note = $evaluation->notes()->where('aspek', $aspek)->first();
+            $path = $note?->file_path;
+            $name = $note?->file_name;
+
+            if (($file || $hapus) && $path) {
+                Storage::disk('private')->delete($path);
+                $path = $name = null;
+            }
+
+            if ($file) {
+                $path = $file->store('evaluation-notes/' . $evaluation->id, 'private');
+                $name = $file->getClientOriginalName();
+            }
+
+            if ($text === '' && ! $path) {
+                $note?->delete();
+
+                continue;
+            }
+
+            $evaluation->notes()->updateOrCreate(
+                ['aspek' => $aspek],
+                ['catatan' => $text !== '' ? $text : null, 'file_path' => $path, 'file_name' => $name]
+            );
+        }
+    }
+
+    /**
+     * Unduh/buka file bukti catatan penilaian. Hanya HRD, pejabat, atau
+     * pegawai yang dinilai.
+     */
+    public function catatanFile(\App\Models\EvaluationNote $note)
+    {
+        $user = Auth::user();
+
+        if (! in_array($user->role, ['hrd', 'pejabat'], true)
+            && (int) $user->id !== (int) $note->evaluation->employee_id) {
+            abort(403);
+        }
+
+        if (! $note->file_path || ! Storage::disk('private')->exists($note->file_path)) {
+            abort(404);
+        }
+
+        return Storage::disk('private')->response($note->file_path, $note->file_name, [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function updateEvaluation(Request $request, $id)
@@ -663,6 +755,10 @@ class OfficialController extends Controller
             return $error;
         }
 
+        if ($notesError = $this->missingNotesError($request, $evaluation)) {
+            return $notesError;
+        }
+
         // Tanda tangan sudah diisi otomatis dari tanda tangan akun saat
         // penilaian ini pertama kali dibuat (lihat evaluate() di atas) -
         // pada edit ini tidak perlu digambar/diganti lagi.
@@ -690,6 +786,7 @@ class OfficialController extends Controller
             'kerajinan'                   => $validated['kerajinan'],
             'kerjasama'                   => $validated['kerjasama'],
             'score'                       => $score,
+            'rubrik_versi'                => 'skala4',
             'feedback'                    => $validated['feedback'],
             'teguran'                     => $teguranValue,
             'recommendation'              => $recommendationValue,
@@ -699,6 +796,8 @@ class OfficialController extends Controller
             'mutasi_keterangan'           => $mutasiKeterangan,
             'signature'                   => $signaturePath,
         ]);
+
+        $this->saveEvaluationNotes($request, $evaluation);
 
         return back()->with('success', 'Penilaian berhasil diperbarui. Nilai akhir: '.$score);
     }
@@ -1552,15 +1651,21 @@ class OfficialController extends Controller
     private function validateEvaluationInput(Request $request, User $employee, bool $signatureRequired = true): array
     {
         $validated = $request->validate([
-            'pengetahuan_kerja'           => 'required|numeric|min:0|max:100',
-            'penguasaan_peralatan'        => 'required|numeric|min:0|max:100',
-            'volume_kerja'                => 'required|numeric|min:0|max:100',
-            'mutu_tanggung_jawab'         => 'required|numeric|min:0|max:100',
-            'disiplin_dedikasi_loyalitas' => 'required|numeric|min:0|max:100',
-            'prakarsa'                    => 'required|numeric|min:0|max:100',
-            'daya_serap'                  => 'required|numeric|min:0|max:100',
-            'kerajinan'                   => 'required|numeric|min:0|max:100',
-            'kerjasama'                   => 'required|numeric|min:0|max:100',
+            'pengetahuan_kerja'           => 'required|integer|between:1,4',
+            'penguasaan_peralatan'        => 'required|integer|between:1,4',
+            'volume_kerja'                => 'required|integer|between:1,4',
+            'mutu_tanggung_jawab'         => 'required|integer|between:1,4',
+            'disiplin_dedikasi_loyalitas' => 'required|integer|between:1,4',
+            'prakarsa'                    => 'required|integer|between:1,4',
+            'daya_serap'                  => 'required|integer|between:1,4',
+            'kerajinan'                   => 'required|integer|between:1,4',
+            'kerjasama'                   => 'required|integer|between:1,4',
+            // Catatan per aspek: teks dan/atau satu file bukti (opsional).
+            'catatan'                     => 'nullable|array',
+            'catatan.*'                   => 'nullable|string|max:2000',
+            'catatan_file'                => 'nullable|array',
+            'catatan_file.*'              => 'nullable|file|max:5120|mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx',
+            'hapus_file'                  => 'nullable|array',
             'feedback'                    => 'required|string|min:10',
             'teguran_pernah'              => 'nullable|in:tidak,ya',
             'teguran'                     => 'nullable|string|max:1000',

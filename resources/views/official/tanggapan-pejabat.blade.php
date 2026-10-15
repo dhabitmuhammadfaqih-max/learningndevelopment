@@ -104,7 +104,7 @@
                                             <p class="text-xs text-slate-400 mt-0.5">{{ \App\Models\OfficialEvaluation::DESCRIPTIONS[$key] }}</p>
                                         </td>
                                         <td class="py-3 align-top text-slate-400 whitespace-nowrap">{{ rtrim(rtrim(number_format($bobot, 1), '0'), '.') }}%</td>
-                                        <td class="py-3 align-top text-slate-700">{{ $officialEvaluation->$key }}</td>
+                                        <td class="py-3 align-top text-slate-700">{{ $officialEvaluation->isSkala4() ? $officialEvaluation->$key . '/4 · ' . \App\Models\Evaluation::mutuLabel($officialEvaluation->$key) : $officialEvaluation->$key }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

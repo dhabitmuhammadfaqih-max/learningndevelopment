@@ -25,6 +25,7 @@ class Evaluation extends Model
         'kerajinan',
         'kerjasama',
         'score',
+        'rubrik_versi',
         'feedback',
         'teguran',
         'recommendation',
@@ -217,16 +218,47 @@ class Evaluation extends Model
         return implode(', ', $labels);
     }
 
+    public const SKOR_MIN = 1;
+    public const SKOR_MAX = 4;
+
+    /**
+     * Nilai akhir 0-100 dari skor aspek skala 1-4: tiap skor dikonversi
+     * ke persen (skor / 4 x 100), lalu dibobot dengan WEIGHTS. Semua
+     * skor 4 = 100, semua 3 = 75, semua 2 = 50, semua 1 = 25.
+     */
     public static function calculateScore(array $components): float
     {
         $total = 0;
 
         foreach (self::WEIGHTS as $key => $weight) {
             $value = (float) ($components[$key] ?? 0);
-            $total += $value * ($weight / 100);
+            $total += ($value / self::SKOR_MAX * 100) * ($weight / 100);
         }
 
         return (int) round($total);
+    }
+
+    /** Apakah penilaian ini memakai skala 1-4 (bukan data lama 0-100). */
+    public function isSkala4(): bool
+    {
+        return $this->rubrik_versi === 'skala4';
+    }
+
+    /** Label mutu skor 1-4 (mis. 4 => "Sangat Baik"). */
+    public static function mutuLabel(int|float|null $skor): string
+    {
+        return config('rubrik_kpi.mutu')[(int) $skor] ?? '-';
+    }
+
+    /** Rubrik satu aspek: ['indikator' => [4=>..,3=>..,2=>..,1=>..]|null, ...]. */
+    public static function rubrik(string $aspek): array
+    {
+        return config("rubrik_kpi.pegawai.$aspek", ['indikator' => null]);
+    }
+
+    public function notes()
+    {
+        return $this->hasMany(EvaluationNote::class);
     }
 
     /**

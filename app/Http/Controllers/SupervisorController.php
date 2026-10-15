@@ -140,6 +140,10 @@ class SupervisorController extends Controller
             return $error;
         }
 
+        if ($notesError = $this->missingNotesError($request, null)) {
+            return $notesError;
+        }
+
         $signaturePath = AccountSignature::copyFor(Auth::user(), "official_evaluation_{$pejabat->id}_" . Auth::id());
 
         $score = OfficialEvaluation::calculateScore($validated);
@@ -154,7 +158,7 @@ class SupervisorController extends Controller
             : null;
 
         try {
-            OfficialEvaluation::create([
+            $evaluation = OfficialEvaluation::create([
                 'official_id'                                       => $pejabat->id,
                 'supervisor_id'                                     => Auth::id(),
                 'tahun'                                              => $tahunIni,
@@ -168,6 +172,7 @@ class SupervisorController extends Controller
                 'integritas'                                         => $validated['integritas'],
                 'pengetahuan_teknik_operasi'                         => $validated['pengetahuan_teknik_operasi'],
                 'score'                                              => $score,
+                'rubrik_versi'                                       => 'skala4',
                 'feedback'                                           => $validated['feedback'],
                 'teguran'                                            => $teguranValue,
                 'recommendation'                                     => $recommendationValue,
@@ -183,6 +188,8 @@ class SupervisorController extends Controller
             return back()->with('success', 'Pejabat ini sudah pernah Anda nilai sebelumnya.');
         }
 
+        $this->saveEvaluationNotes($request, $evaluation);
+
         // Kirim notifikasi FCM ke Atasan Penilai pejabat bahwa Tanggapan
         // Atasan untuk pejabat ini kini sudah bisa mulai diisi. Dilakukan
         // SETELAH tersimpan - notifikasi bersifat tambahan, bukan blocking.
@@ -194,6 +201,84 @@ class SupervisorController extends Controller
             ->triggerNilaiMunculPejabat($pejabat, $score);
 
         return back()->with('success', 'Penilaian berhasil disimpan. Nilai akhir: ' . $score);
+    }
+
+    /**
+     * Tiap aspek WAJIB punya catatan tulisan ATAU file bukti (salah satu
+     * cukup). Pada edit, file lama yang tidak dihapus dihitung sudah ada.
+     */
+    private function missingNotesError(Request $request, ?OfficialEvaluation $evaluation)
+    {
+        $existing = $evaluation ? $evaluation->notes()->get()->keyBy('aspek') : collect();
+        $errors = [];
+
+        foreach (OfficialEvaluation::WEIGHTS as $aspek => $_) {
+            $text = trim((string) $request->input("catatan.$aspek", ''));
+            $adaFileBaru = $request->hasFile("catatan_file.$aspek");
+            $adaFileLama = $existing->get($aspek)?->file_path && ! $request->input("hapus_file.$aspek");
+
+            if ($text === '' && ! $adaFileBaru && ! $adaFileLama) {
+                $errors["catatan.$aspek"] = 'Isi catatan atau unggah file bukti untuk aspek ' . OfficialEvaluation::LABELS[$aspek] . '.';
+            }
+        }
+
+        return $errors ? back()->withErrors($errors)->withInput() : null;
+    }
+
+    /**
+     * Simpan catatan per aspek. File baru menggantikan file lama; centang
+     * "hapus file" menghapus file lama. Aspek tanpa teks & file dihapus.
+     */
+    private function saveEvaluationNotes(Request $request, OfficialEvaluation $evaluation): void
+    {
+        foreach (array_keys(OfficialEvaluation::WEIGHTS) as $aspek) {
+            $text = trim((string) $request->input("catatan.$aspek", ''));
+            $file = $request->file("catatan_file.$aspek");
+            $hapus = (bool) $request->input("hapus_file.$aspek");
+
+            $note = $evaluation->notes()->where('aspek', $aspek)->first();
+            $path = $note?->file_path;
+            $name = $note?->file_name;
+
+            if (($file || $hapus) && $path) {
+                Storage::disk('private')->delete($path);
+                $path = $name = null;
+            }
+
+            if ($file) {
+                $path = $file->store('official-evaluation-notes/' . $evaluation->id, 'private');
+                $name = $file->getClientOriginalName();
+            }
+
+            if ($text === '' && ! $path) {
+                $note?->delete();
+
+                continue;
+            }
+
+            $evaluation->notes()->updateOrCreate(
+                ['aspek' => $aspek],
+                ['catatan' => $text !== '' ? $text : null, 'file_path' => $path, 'file_name' => $name]
+            );
+        }
+    }
+
+    /**
+     * Buka file bukti catatan penilaian pejabat. Hanya HRD dan pejabat.
+     */
+    public function catatanFile(\App\Models\OfficialEvaluationNote $note)
+    {
+        if (! in_array(Auth::user()->role, ['hrd', 'pejabat'], true)) {
+            abort(403);
+        }
+
+        if (! $note->file_path || ! Storage::disk('private')->exists($note->file_path)) {
+            abort(404);
+        }
+
+        return Storage::disk('private')->response($note->file_path, $note->file_name, [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function updateOfficialEvaluation(Request $request, $id)
@@ -235,6 +320,10 @@ class SupervisorController extends Controller
             return $error;
         }
 
+        if ($notesError = $this->missingNotesError($request, $evaluation)) {
+            return $notesError;
+        }
+
         // Tanda tangan sudah diisi otomatis dari tanda tangan akun saat
         // penilaian ini pertama kali dibuat (lihat evaluate() di bawah) -
         // pada edit ini tidak perlu digambar/diganti lagi, cukup
@@ -263,6 +352,7 @@ class SupervisorController extends Controller
             'integritas'                                         => $validated['integritas'],
             'pengetahuan_teknik_operasi'                         => $validated['pengetahuan_teknik_operasi'],
             'score'                                              => $score,
+            'rubrik_versi'                                       => 'skala4',
             'feedback'                                           => $validated['feedback'],
             'teguran'                                            => $teguranValue,
             'recommendation'                                     => $recommendationValue,
@@ -272,6 +362,8 @@ class SupervisorController extends Controller
                 'mutasi_keterangan'                                  => $mutasiKeterangan,
             'signature'                                          => $signaturePath,
         ]);
+
+        $this->saveEvaluationNotes($request, $evaluation);
 
         return back()->with('success', 'Penilaian berhasil diperbarui. Nilai akhir: ' . $score);
     }
@@ -475,19 +567,25 @@ class SupervisorController extends Controller
     private function validateOfficialEvaluationInput(Request $request, User $pejabat, bool $signatureRequired = true): array
     {
         $validated = $request->validate([
-            'kepemimpinan'                                      => 'required|numeric|min:0|max:100',
-            'kemampuan_merencanakan_mengoordinasikan'            => 'required|numeric|min:0|max:100',
-            'kemampuan_analisa_evaluasi_pengambilan_keputusan'   => 'required|numeric|min:0|max:100',
-            'kemampuan_memotivasi_aplikasi_manajemen'            => 'required|numeric|min:0|max:100',
-            'tanggung_jawab_manajemen'                           => 'required|numeric|min:0|max:100',
-            'kerjasama'                                          => 'required|numeric|min:0|max:100',
-            'prakarsa'                                           => 'required|numeric|min:0|max:100',
-            'integritas'                                         => 'required|numeric|min:0|max:100',
-            'pengetahuan_teknik_operasi'                         => 'required|numeric|min:0|max:100',
+            'kepemimpinan'                                      => 'required|integer|between:1,4',
+            'kemampuan_merencanakan_mengoordinasikan'            => 'required|integer|between:1,4',
+            'kemampuan_analisa_evaluasi_pengambilan_keputusan'   => 'required|integer|between:1,4',
+            'kemampuan_memotivasi_aplikasi_manajemen'            => 'required|integer|between:1,4',
+            'tanggung_jawab_manajemen'                           => 'required|integer|between:1,4',
+            'kerjasama'                                          => 'required|integer|between:1,4',
+            'prakarsa'                                           => 'required|integer|between:1,4',
+            'integritas'                                         => 'required|integer|between:1,4',
+            'pengetahuan_teknik_operasi'                         => 'required|integer|between:1,4',
             'feedback'                                           => 'required|string|min:10',
             'teguran_pernah'                                     => 'nullable|in:tidak,ya',
             'teguran'                                            => 'nullable|string|max:1000',
             'recommendation'                                     => 'nullable|array',
+            // Catatan per aspek: teks dan/atau satu file bukti (salah satu wajib).
+            'catatan'                                            => 'nullable|array',
+            'catatan.*'                                          => 'nullable|string|max:2000',
+            'catatan_file'                                       => 'nullable|array',
+            'catatan_file.*'                                     => 'nullable|file|max:5120|mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx',
+            'hapus_file'                                         => 'nullable|array',
             'recommendation.*'                                   => 'in:' . implode(',', array_keys(OfficialEvaluation::RECOMMENDATIONS)),
             // 'integer', bukan 'numeric' - is_numeric() PHP tetap
             // menganggap valid notasi ilmiah seperti "1e5", jadi validasi

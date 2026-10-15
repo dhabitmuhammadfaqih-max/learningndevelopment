@@ -25,6 +25,7 @@ class OfficialEvaluation extends Model
         'integritas',
         'pengetahuan_teknik_operasi',
         'score',
+        'rubrik_versi',
         'feedback',
         'teguran',
         'recommendation',
@@ -210,16 +211,38 @@ class OfficialEvaluation extends Model
         return implode(', ', $labels);
     }
 
+    public const SKOR_MAX = 4;
+
+    /**
+     * Nilai akhir 0-100 dari skor aspek skala 1-4 (skor / 4 x 100,
+     * dibobot dengan WEIGHTS). Sama dengan Evaluation::calculateScore().
+     */
     public static function calculateScore(array $components): float
     {
         $total = 0;
 
         foreach (self::WEIGHTS as $key => $weight) {
             $value = (float) ($components[$key] ?? 0);
-            $total += $value * ($weight / 100);
+            $total += ($value / self::SKOR_MAX * 100) * ($weight / 100);
         }
 
         return (int) round($total);
+    }
+
+    public function isSkala4(): bool
+    {
+        return $this->rubrik_versi === 'skala4';
+    }
+
+    /** Rubrik satu aspek pejabat dari config/rubrik_kpi.php. */
+    public static function rubrik(string $aspek): array
+    {
+        return config("rubrik_kpi.pejabat.$aspek") ?? ['indikator' => null];
+    }
+
+    public function notes()
+    {
+        return $this->hasMany(OfficialEvaluationNote::class);
     }
 
     public static function scaleIndex(float $value): string

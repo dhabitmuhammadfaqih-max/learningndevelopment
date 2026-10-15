@@ -81,6 +81,14 @@ Route::middleware('auth')->group(function () {
     })->where('path', '.*')->name('files.fallback');
 
 
+    // File bukti catatan penilaian pejabat (skala 1-4) - otorisasi di controller.
+    Route::get('/penilaian-pejabat/catatan/{note}', [SupervisorController::class, 'catatanFile'])
+        ->name('official-evaluation.note.file');
+
+    // File bukti catatan penilaian (skala 1-4) - otorisasi di controller.
+    Route::get('/evaluasi/catatan/{note}', [OfficialController::class, 'catatanFile'])
+        ->name('evaluation.note.file');
+
     /*
     |--------------------------------------------------------------------------
     | NOTIFIKASI IN-APP (semua role yang login)

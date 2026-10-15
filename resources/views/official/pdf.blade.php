@@ -274,8 +274,8 @@
                     <div class="deskripsi">{{ \App\Models\OfficialEvaluation::DESCRIPTIONS[$key] }}</div>
                 </td>
                 <td class="center">{{ rtrim(rtrim(number_format($bobot, 1), '0'), '.') }}%</td>
-                <td class="center">{{ $evaluation->$key }}</td>
-                <td class="center">{{ number_format($evaluation->$key * ($bobot / 100), 0) }}</td>
+                <td class="center">{{ $evaluation->isSkala4() ? $evaluation->$key . '/4' : $evaluation->$key }}</td>
+                <td class="center">{{ number_format(($evaluation->isSkala4() ? $evaluation->$key / 4 * 100 : $evaluation->$key) * ($bobot / 100), 0) }}</td>
             </tr>
         @endforeach
 
