@@ -28,13 +28,13 @@ class EmployeeController extends Controller
             ->pluck('employee_id')
             ->map(fn ($v) => (int) $v);
 
-        // Rekan kerja yang BOLEH ditanggapi = pegawai yang Penilai-nya
+        // Yang BOLEH ditanggapi = pegawai ATAU pejabat yang Penilai/Atasan-nya
         // menunjuk akun ini sebagai korelasi (lihat
         // OfficialController::korelasi() & App\Models\KorelasiAssignment).
         // Akun yang belum pernah ditunjuk melihat daftar KOSONG.
         $korelasiTargets = Auth::user()
             ->korelasiTargets()
-            ->where('users.role', 'pegawai')
+            ->whereIn('users.role', ['pegawai', 'pejabat'])
             ->orderBy('users.name')
             ->get()
             ->each(function ($target) use ($alreadyGivenFeedbackIds) {
@@ -191,7 +191,7 @@ class EmployeeController extends Controller
 
         if (! $ditentukanPenilai) {
             return back()
-                ->withErrors(['employee_id' => 'Anda hanya bisa memberi tanggapan kepada rekan kerja yang menunjuk Anda sebagai korelasinya (ditentukan Penilai mereka).'])
+                ->withErrors(['employee_id' => 'Anda hanya bisa memberi tanggapan kepada pegawai/pejabat yang menunjuk Anda sebagai korelasinya (ditentukan Penilai/Atasan mereka).'])
                 ->withInput();
         }
 
@@ -205,7 +205,7 @@ class EmployeeController extends Controller
 
         if ($alreadyGivenFeedback) {
             return back()
-                ->withErrors(['employee_id' => 'Anda sudah pernah memberi tanggapan untuk pegawai ini.'])
+                ->withErrors(['employee_id' => 'Anda sudah pernah memberi tanggapan untuk akun ini.'])
                 ->withInput();
         }
 
@@ -225,7 +225,7 @@ class EmployeeController extends Controller
             // baris kedua di level database.
             if ($this->isDuplicateFeedbackError($e)) {
                 return back()
-                    ->withErrors(['employee_id' => 'Anda sudah pernah memberi tanggapan untuk pegawai ini.'])
+                    ->withErrors(['employee_id' => 'Anda sudah pernah memberi tanggapan untuk akun ini.'])
                     ->withInput();
             }
 
@@ -236,10 +236,12 @@ class EmployeeController extends Controller
         // menerima tanggapan ini kini memenuhi syarat siapDinilaiPenilai().
         // Dilakukan SETELAH Feedback::create berhasil - jika FCM gagal,
         // feedback tetap tersimpan (notification bersifat tambahan).
+        // Targetnya bisa pegawai maupun pejabat, jadi pakai dispatcher
+        // berbasis role.
         $feedbackTarget = User::find($validated['employee_id']);
         if ($feedbackTarget) {
             app(NotificationTriggerService::class)
-                ->triggerSiapDinilaiPenilaiJikaPerlu($feedbackTarget);
+                ->triggerSiapDinilaiJikaPerlu($feedbackTarget);
         }
 
         return back()->with(

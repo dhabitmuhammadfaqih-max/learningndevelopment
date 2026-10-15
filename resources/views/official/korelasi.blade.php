@@ -34,7 +34,7 @@
     <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7 mb-6">
         <h1 class="text-lg font-bold text-slate-800">Atur Korelasi</h1>
         <p class="text-sm text-slate-500 mt-1">
-            Pilih {{ $targetLabel === 'pejabat' ? 'pejabat lain' : 'rekan kerja' }} yang menjadi korelasi
+            Pilih pegawai atau pejabat yang menjadi korelasi
             <span class="font-semibold text-slate-700">{{ $employee->name }}</span>,
             yaitu yang akan <span class="font-semibold text-slate-700">memberi tanggapan</span> kepada {{ $employee->name }}.
             Nama yang dicentang akan melihat {{ $employee->name }} di dashboard-nya untuk ditanggapi;
@@ -43,7 +43,7 @@
         @if ($minKorelasi > 0)
             <div class="mt-3 rounded-xl bg-amber-50 border border-amber-100 text-amber-800 px-4 py-3 text-sm">
                 <span class="font-semibold">Minimal {{ $minKorelasi }} korelasi.</span>
-                Pilih sedikitnya {{ $minKorelasi }} {{ $targetLabel }} agar {{ $employee->name }} bisa menerima
+                Pilih sedikitnya {{ $minKorelasi }} orang (pegawai dan/atau pejabat) agar {{ $employee->name }} bisa menerima
                 {{ $minKorelasi }} tanggapan dan siap dinilai. Simpan tidak bisa dilakukan kalau kurang dari itu.
             </div>
         @elseif ($employee->is_spg)
@@ -66,10 +66,12 @@
               min: {{ (int) $minKorelasi }},
               q: '',
               unit: 'all',
+              role: 'all',
               get filtered() {
                   const q = this.q.trim().toLowerCase();
                   return this.items.filter(i =>
                       (this.unit === 'all' || i.unit === this.unit) &&
+                      (this.role === 'all' || i.role === this.role) &&
                       (! q || i.name.toLowerCase().includes(q) || i.sub.toLowerCase().includes(q))
                   );
               },
@@ -114,6 +116,13 @@
                    autocomplete="off"
                    class="w-full rounded-xl border-slate-200 text-sm focus:border-blue-500 focus:ring-blue-500">
 
+            <select x-model="role"
+                    class="w-full mt-2 rounded-xl border-slate-200 text-sm focus:border-blue-500 focus:ring-blue-500">
+                <option value="all">Semua (Pegawai &amp; Pejabat)</option>
+                <option value="pegawai">Pegawai saja</option>
+                <option value="pejabat">Pejabat saja</option>
+            </select>
+
             <select x-model="unit"
                     class="w-full mt-2 rounded-xl border-slate-200 text-sm focus:border-blue-500 focus:ring-blue-500">
                 <option value="all">Semua Unit</option>
@@ -132,7 +141,7 @@
                     Kosongkan centang
                 </button>
                 <span class="text-xs text-slate-400 ml-auto">
-                    Menampilkan <span x-text="filtered.length"></span> dari <span x-text="items.length"></span> {{ $targetLabel }}
+                    Menampilkan <span x-text="filtered.length"></span> dari <span x-text="items.length"></span> akun
                 </span>
             </div>
 
@@ -149,6 +158,9 @@
                             <span class="block font-medium text-slate-800 truncate" x-text="item.name"></span>
                             <span class="block text-xs text-slate-400 truncate" x-text="item.sub || 'Tanpa jabatan/unit'"></span>
                         </span>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap"
+                              :class="item.role === 'pejabat' ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100 text-slate-500'"
+                              x-text="item.role === 'pejabat' ? 'Pejabat' : 'Pegawai'"></span>
                         <span x-show="item.locked" x-cloak
                               class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 whitespace-nowrap">
                             Sudah menanggapi
@@ -189,7 +201,7 @@
                     <li class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
                         <span class="flex-1 min-w-0">
                             <span class="block font-medium text-slate-700 truncate" x-text="item.name"></span>
-                            <span class="block text-[11px] text-slate-400 truncate" x-text="item.unit"></span>
+                            <span class="block text-[11px] text-slate-400 truncate" x-text="(item.role === 'pejabat' ? 'Pejabat' : 'Pegawai') + ' · ' + item.unit"></span>
                         </span>
                         <span x-show="item.locked" x-cloak class="text-[11px] font-semibold text-emerald-600 whitespace-nowrap">&#10003; menanggapi</span>
                         <button type="button"

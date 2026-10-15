@@ -383,7 +383,7 @@
 
                     @if ($korelasiTotal === 0)
                         <p class="text-sm text-slate-400">
-                            Belum ada rekan kerja yang perlu Anda tanggapi. Anda belum ditunjuk sebagai korelasi oleh Penilai rekan kerja mana pun.
+                            Belum ada yang perlu Anda tanggapi. Anda belum ditunjuk sebagai korelasi oleh Penilai/Atasan pegawai maupun pejabat mana pun.
                         </p>
                     @else
                         <ul class="space-y-1.5">
@@ -392,7 +392,7 @@
                                     <span class="shrink-0 w-5 h-5 rounded-md grid place-items-center text-[11px] font-bold {{ $target->sudah_ditanggapi ? 'bg-emerald-500 text-white' : 'border border-slate-300 bg-white text-transparent' }}">&#10003;</span>
                                     <span class="flex-1 min-w-0">
                                         <span class="block font-medium text-slate-700 truncate">{{ $target->name }}</span>
-                                        <span class="block text-[11px] text-slate-400 truncate">{{ $target->unit_kerja ?: 'Tanpa Unit' }}</span>
+                                        <span class="block text-[11px] text-slate-400 truncate">{{ $target->role === 'pejabat' ? 'Pejabat' : 'Pegawai' }} &middot; {{ $target->unit_kerja ?: 'Tanpa Unit' }}</span>
                                     </span>
                                     <span class="text-[11px] font-semibold whitespace-nowrap {{ $target->sudah_ditanggapi ? 'text-emerald-600' : 'text-amber-600' }}">
                                         {{ $target->sudah_ditanggapi ? 'Sudah ditanggapi' : 'Belum' }}
@@ -447,7 +447,7 @@
                                     >
                                         <span>{{ $employee->name }}</span>
                                         <span class="employee-unit-badge text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 whitespace-nowrap">
-                                            {{ $employee->unit_kerja ?: 'Tanpa Unit' }}
+                                            {{ $employee->role === 'pejabat' ? 'Pejabat · ' : '' }}{{ $employee->unit_kerja ?: 'Tanpa Unit' }}
                                         </span>
                                     </div>
                                 @empty

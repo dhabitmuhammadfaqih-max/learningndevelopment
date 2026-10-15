@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * $reviewer yang MEMBERI tanggapan ke $target. Ditentukan oleh Penilai/
  * Atasan $target (users.supervisor_id) lewat halaman "Atur Korelasi" -
  * lihat OfficialController::korelasi() & SupervisorController::korelasi().
- * Di dashboard $reviewer, $target muncul di "Berikan Tanggapan kepada
+ * $reviewer dan $target boleh pegawai ATAU pejabat (lintas role). Di dashboard $reviewer, $target muncul di "Berikan Tanggapan kepada
  * Rekan Kerja"; akun yang tidak pernah ditunjuk melihat daftar kosong.
  */
 class KorelasiAssignment extends Model

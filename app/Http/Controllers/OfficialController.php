@@ -125,13 +125,13 @@ class OfficialController extends Controller
             ->pluck('employee_id')
             ->map(fn ($v) => (int) $v);
 
-        // Pejabat yang BOLEH ditanggapi = pejabat yang Atasan-nya menunjuk
-        // akun ini sebagai korelasi (lihat SupervisorController::korelasi()
+        // Yang BOLEH ditanggapi = pejabat ATAU pegawai yang Atasan/Penilai-nya
+        // menunjuk akun ini sebagai korelasi (lihat SupervisorController::korelasi()
         // & App\Models\KorelasiAssignment). Akun yang belum pernah
         // ditunjuk melihat daftar KOSONG.
         $korelasiTargets = Auth::user()
             ->korelasiTargets()
-            ->where('users.role', 'pejabat')
+            ->whereIn('users.role', ['pegawai', 'pejabat'])
             ->orderBy('users.name')
             ->get()
             ->each(function ($target) use ($alreadyGivenPeerFeedbackIds) {
@@ -143,10 +143,8 @@ class OfficialController extends Controller
             ->reject(fn ($target) => $target->sudah_ditanggapi)
             ->values();
 
+        // Tanggapan yang diterima dari korelasi - pejabat maupun pegawai.
         $myPeerFeedbacks = Feedback::where('employee_id', Auth::id())
-            ->whereHas('reviewer', function ($query) {
-                $query->where('role', 'pejabat');
-            })
             ->with('reviewer')
             ->latest()
             ->get();
@@ -154,9 +152,6 @@ class OfficialController extends Controller
         // Pejabat lain yang SUDAH diberi tanggapan (korelasi) oleh pejabat
         // yang sedang login — kebalikan dari $myPeerFeedbacks di atas.
         $myGivenPeerFeedbacks = Feedback::where('reviewer_id', Auth::id())
-            ->whereHas('employee', function ($query) {
-                $query->where('role', 'pejabat');
-            })
             ->with('employee')
             ->latest()
             ->get();
@@ -255,7 +250,7 @@ class OfficialController extends Controller
      * Pejabat memberi tanggapan (korelasi) ke pejabat lain, di unit kerja
      * manapun (tidak dibatasi hanya ke satu unit kerja yang sama). Memakai
      * model & pola yang sama dengan EmployeeController::feedback, tapi
-     * target & pemberinya sama-sama ber-role pejabat.
+     * pemberinya pejabat dan targetnya boleh pegawai ATAU pejabat.
      */
     public function feedback(Request $request)
     {
@@ -268,7 +263,7 @@ class OfficialController extends Controller
             return back()->withErrors(['official_id' => 'Tanda tangan akun Anda belum tersimpan. Silakan muat ulang halaman.'])->withInput();
         }
 
-        $targetOfficial = User::where('role', 'pejabat')->findOrFail($validated['official_id']);
+        $targetOfficial = User::whereIn('role', ['pegawai', 'pejabat'])->findOrFail($validated['official_id']);
 
         if ($targetOfficial->id === Auth::id()) {
             return back()
@@ -285,7 +280,7 @@ class OfficialController extends Controller
 
         if (! $ditentukanAtasan) {
             return back()
-                ->withErrors(['official_id' => 'Anda hanya bisa memberi tanggapan kepada pejabat yang menunjuk Anda sebagai korelasinya (ditentukan Atasan mereka).'])
+                ->withErrors(['official_id' => 'Anda hanya bisa memberi tanggapan kepada pegawai/pejabat yang menunjuk Anda sebagai korelasinya (ditentukan Penilai/Atasan mereka).'])
                 ->withInput();
         }
 
@@ -299,7 +294,7 @@ class OfficialController extends Controller
 
         if ($alreadyGivenFeedback) {
             return back()
-                ->withErrors(['official_id' => 'Anda sudah pernah memberi tanggapan untuk pejabat ini.'])
+                ->withErrors(['official_id' => 'Anda sudah pernah memberi tanggapan untuk akun ini.'])
                 ->withInput();
         }
 
@@ -319,7 +314,7 @@ class OfficialController extends Controller
             // baris kedua di level database.
             if (str_contains($e->getMessage(), 'feedbacks_reviewer_id_employee_id_unique')) {
                 return back()
-                    ->withErrors(['official_id' => 'Anda sudah pernah memberi tanggapan untuk pejabat ini.'])
+                    ->withErrors(['official_id' => 'Anda sudah pernah memberi tanggapan untuk akun ini.'])
                     ->withInput();
             }
 
@@ -330,11 +325,11 @@ class OfficialController extends Controller
         // dinilai (korelasi cukup + kehadiran sudah diisi HRD). Dilakukan
         // SETELAH tersimpan - notifikasi bersifat tambahan, bukan blocking.
         app(NotificationTriggerService::class)
-            ->triggerSiapDinilaiPenilaiPejabatJikaPerlu($targetOfficial);
+            ->triggerSiapDinilaiJikaPerlu($targetOfficial);
 
         return back()->with(
             'success',
-            'Tanggapan untuk pejabat berhasil dikirim.'
+            'Tanggapan berhasil dikirim.'
         );
     }
 

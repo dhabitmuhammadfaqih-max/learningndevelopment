@@ -24,11 +24,19 @@ use Illuminate\Support\Facades\DB;
  * - SupervisorController::korelasi()/updateKorelasi() - Atasan atur
  *   korelasi PEJABAT binaannya (pejabat lain).
  *
- * $targetRole ('pegawai' | 'pejabat') = role orang yang boleh dipilih
- * sebagai korelasi; selalu sama dengan role akun yang diatur.
+ * $targetRole ('pegawai' | 'pejabat') = role akun yang DIATUR (menentukan
+ * syarat minimal korelasi). Kandidat korelasi TIDAK dibatasi satu role:
+ * pegawai boleh dipilih menjadi korelasi pejabat, dan pejabat boleh
+ * dipilih menjadi korelasi pegawai (lihat KORELASI_ROLES).
  */
 trait ManagesKorelasi
 {
+    /**
+     * Role yang boleh dipilih sebagai korelasi (pemberi tanggapan),
+     * apapun role akun yang diatur.
+     */
+    protected const KORELASI_ROLES = ['pegawai', 'pejabat'];
+
     /**
      * Jumlah minimal korelasi (pemberi tanggapan) yang harus dipilih:
      * - PEGAWAI  : User::MIN_TANGGAPAN_KORELASI (3), kecuali akun SPG
@@ -48,7 +56,7 @@ trait ManagesKorelasi
             return 0;
         }
 
-        $pool = User::where('role', $targetRole)
+        $pool = User::whereIn('role', self::KORELASI_ROLES)
             ->where('id', '!=', $subject->id)
             ->count();
 
@@ -72,13 +80,14 @@ trait ManagesKorelasi
             ->map(fn ($v) => (int) $v)
             ->all();
 
-        $candidates = User::where('role', $targetRole)
+        $candidates = User::whereIn('role', self::KORELASI_ROLES)
             ->where('id', '!=', $subject->id)
             ->orderBy('name')
-            ->get(['id', 'name', 'username', 'jabatan', 'unit_kerja'])
+            ->get(['id', 'name', 'username', 'role', 'jabatan', 'unit_kerja'])
             ->map(fn ($u) => [
                 'id'     => (int) $u->id,
                 'name'   => $u->name,
+                'role'   => $u->role,
                 'sub'    => trim(($u->jabatan ?: '') . ($u->jabatan && $u->unit_kerja ? ' · ' : '') . ($u->unit_kerja ?: '')),
                 'unit'   => $u->unit_kerja ?: 'Tanpa Unit',
                 'locked' => in_array((int) $u->id, $givenIds, true),
@@ -87,7 +96,7 @@ trait ManagesKorelasi
 
         $units = $candidates->pluck('unit')->unique()->sort()->values();
         $employee = $subject;
-        $targetLabel = $targetRole === 'pejabat' ? 'pejabat' : 'pegawai';
+        $targetLabel = 'pegawai/pejabat';
         $minKorelasi = $this->minKorelasiFor($subject, $targetRole);
 
         return view('official.korelasi', compact(
@@ -109,8 +118,8 @@ trait ManagesKorelasi
 
         $requested = collect($validated['targets'] ?? [])->map(fn ($v) => (int) $v);
 
-        // Hanya akun ber-role sama yang valid (bukan diri sendiri).
-        $validIds = User::where('role', $targetRole)
+        // Pegawai MAUPUN pejabat valid (selain diri sendiri).
+        $validIds = User::whereIn('role', self::KORELASI_ROLES)
             ->where('id', '!=', $subject->id)
             ->whereIn('id', $requested)
             ->pluck('id')

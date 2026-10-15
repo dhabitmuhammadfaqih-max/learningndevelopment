@@ -112,7 +112,7 @@ class SupervisorController extends Controller
         if (! $pejabat->siapDinilaiPenilaiPejabat()) {
             return back()->with(
                 'error',
-                'Pejabat ini belum bisa dinilai. Pastikan sudah menerima minimal ' . User::MIN_TANGGAPAN_KORELASI_PEJABAT . ' tanggapan korelasi dari pejabat lain dan HRD sudah mengisi data kehadiran terlebih dahulu.'
+                'Pejabat ini belum bisa dinilai. Pastikan sudah menerima minimal ' . User::MIN_TANGGAPAN_KORELASI_PEJABAT . ' tanggapan korelasi (dari pegawai/pejabat) dan HRD sudah mengisi data kehadiran terlebih dahulu.'
             );
         }
 
@@ -428,7 +428,7 @@ class SupervisorController extends Controller
 
     /**
      * Halaman "Atur Korelasi" untuk PEJABAT binaan: ATASAN (users.
-     * supervisor_id pejabat ini) menentukan pejabat lain mana saja yang
+     * supervisor_id pejabat ini) menentukan pegawai/pejabat mana saja yang
      * menjadi KORELASI pejabat tsb, yaitu yang MEMBERI tanggapan
      * kepadanya - versi pejabat dari OfficialController::korelasi().
      * Pejabat yang dicentang melihat pejabat ini di "Beri Tanggapan ke
