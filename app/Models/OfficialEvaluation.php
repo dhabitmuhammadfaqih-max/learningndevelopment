@@ -99,11 +99,11 @@ class OfficialEvaluation extends Model
 
     // Skala index penilaian (I/A/B/C/D), disamakan dengan Evaluation::SCALE.
     public const SCALE = [
-        'I' => ['min' => 90, 'max' => 100, 'label' => 'Sangat Bagus'],
-        'A' => ['min' => 80, 'max' => 89,  'label' => 'Bagus'],
-        'B' => ['min' => 65, 'max' => 79,  'label' => 'Cukup Bagus'],
-        'C' => ['min' => 50, 'max' => 64,  'label' => 'Kurang Bagus'],
-        'D' => ['min' => 35, 'max' => 49,  'label' => 'Sangat Kurang Bagus'],
+        'I' => ['min' => 90, 'max' => 100, 'label' => 'Istimewa'],
+        'A' => ['min' => 80, 'max' => 89,  'label' => 'Sangat Baik'],
+        'B' => ['min' => 65, 'max' => 79,  'label' => 'Baik/Sesuai Harapan'],
+        'C' => ['min' => 50, 'max' => 64,  'label' => 'Cukup/Perlu Perbaikan'],
+        'D' => ['min' => 35, 'max' => 49,  'label' => 'Kurang/Tidak Memenuhi Harapan'],
     ];
 
     // Pilihan rekomendasi, sama seperti penilaian pegawai.

@@ -21,9 +21,9 @@ return [
     'mutu' => [
         5 => 'Istimewa',
         4 => 'Sangat Baik',
-        3 => 'Baik / Sesuai Harapan',
-        2 => 'Cukup / Perlu Perbaikan',
-        1 => 'Kurang / Tidak Memenuhi Harapan',
+        3 => 'Baik/Sesuai Harapan',
+        2 => 'Cukup/Perlu Perbaikan',
+        1 => 'Kurang/Tidak Memenuhi Harapan',
     ],
 
     'pegawai' => [
