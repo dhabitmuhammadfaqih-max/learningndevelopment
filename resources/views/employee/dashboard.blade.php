@@ -125,18 +125,19 @@
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50">
+                                    @php $notes = $myEvaluation->notes->keyBy('aspek'); @endphp
                                     @foreach (\App\Models\Evaluation::WEIGHTS as $key => $weight)
                                         <?php
                                             $value = (float) ($myEvaluation->{$key} ?? 0);
-                                            $skala4 = $myEvaluation->isSkala4();
-                                            $contribution = round(($skala4 ? $value / 4 * 100 : $value) * ($weight / 100));
+                                                                                        $contribution = round($value * ($weight / 100));
                                         ?>
                                         <tr>
                                             <td class="px-4 py-3 align-top">
                                                 <p class="font-medium text-slate-700">{{ \App\Models\Evaluation::LABELS[$key] ?? $key }}</p>
                                                 <p class="text-xs text-slate-400 mt-0.5">{{ \App\Models\Evaluation::DESCRIPTIONS[$key] ?? '' }}</p>
+                                                @include('partials.catatan-aspek', ['note' => $notes[$key] ?? null, 'fileRoute' => 'evaluation.note.file'])
                                             </td>
-                                            <td class="px-4 py-3 align-top text-slate-600">{{ $skala4 ? rtrim(rtrim(number_format($value, 1), '0'), '.') . '/4' : $value }}</td>
+                                            <td class="px-4 py-3 align-top text-slate-600">{{ $value }}</td>
                                             <td class="px-4 py-3 align-top text-slate-600">{{ $weight }}%</td>
                                             <td class="px-4 py-3 align-top text-slate-600">{{ $contribution }}</td>
                                         </tr>
@@ -514,12 +515,12 @@
                         @foreach (\App\Models\Evaluation::WEIGHTS as $key => $weight)
                             <?php
                                 $value = (float) ($myEvaluation->{$key} ?? 0);
-                                $pct = $myEvaluation->isSkala4() ? $value / 4 * 100 : $value;
+                                $pct = $value;
                             ?>
                             <div class="flex items-center gap-3">
                                 <span class="shrink-0 w-10 h-8 rounded-lg grid place-items-center text-xs font-bold
                                     {{ $pct >= 80 ? 'bg-emerald-50 text-emerald-600' : ($pct >= 60 ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-red-500') }}">
-                                    {{ $myEvaluation->isSkala4() ? rtrim(rtrim(number_format($value, 1), '0'), '.') . '/4' : $value }}
+                                    {{ $value }}
                                 </span>
                                 <span class="text-sm text-slate-600 truncate">{{ \App\Models\Evaluation::LABELS[$key] ?? $key }}</span>
                             </div>

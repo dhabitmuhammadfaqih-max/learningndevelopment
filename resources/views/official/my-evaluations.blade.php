@@ -159,15 +159,17 @@
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50">
+                                    @php $notes = $evaluation->notes->keyBy('aspek'); @endphp
                                     @foreach (\App\Models\OfficialEvaluation::WEIGHTS as $key => $bobot)
                                         <tr>
                                             <td class="px-4 py-3 align-top">
                                                 <p class="font-medium text-slate-700">{{ \App\Models\OfficialEvaluation::LABELS[$key] }}</p>
                                                 <p class="text-xs text-slate-400 mt-0.5">{{ \App\Models\OfficialEvaluation::DESCRIPTIONS[$key] }}</p>
+                                                @include('partials.catatan-aspek', ['note' => $notes[$key] ?? null, 'fileRoute' => 'official-evaluation.note.file'])
                                             </td>
                                             <td class="px-4 py-3 align-top text-slate-600 whitespace-nowrap">{{ rtrim(rtrim(number_format($bobot, 1), '0'), '.') }}%</td>
-                                            <td class="px-4 py-3 align-top font-semibold text-slate-700">{{ $evaluation->isSkala4() ? $evaluation->$key . '/4' : $evaluation->$key }}</td>
-                                            <td class="px-4 py-3 align-top text-slate-500">{{ number_format(($evaluation->isSkala4() ? $evaluation->$key / 4 * 100 : $evaluation->$key) * ($bobot / 100), 0) }} poin</td>
+                                            <td class="px-4 py-3 align-top font-semibold text-slate-700">{{ \App\Models\Evaluation::skorDenganMutu($evaluation->$key) }}</td>
+                                            <td class="px-4 py-3 align-top text-slate-500">{{ number_format($evaluation->$key * ($bobot / 100), 0) }} poin</td>
                                         </tr>
                                     @endforeach
                                 </tbody>

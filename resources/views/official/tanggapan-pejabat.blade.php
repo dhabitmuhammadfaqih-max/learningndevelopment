@@ -97,14 +97,16 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
+                                @php $notes = $officialEvaluation->notes->keyBy('aspek'); @endphp
                                 @foreach (\App\Models\OfficialEvaluation::WEIGHTS as $key => $bobot)
                                     <tr>
                                         <td class="py-3 align-top">
                                             <p class="font-medium text-slate-700">{{ \App\Models\OfficialEvaluation::LABELS[$key] }}</p>
                                             <p class="text-xs text-slate-400 mt-0.5">{{ \App\Models\OfficialEvaluation::DESCRIPTIONS[$key] }}</p>
+                                            @include('partials.catatan-aspek', ['note' => $notes[$key] ?? null, 'fileRoute' => 'official-evaluation.note.file'])
                                         </td>
                                         <td class="py-3 align-top text-slate-400 whitespace-nowrap">{{ rtrim(rtrim(number_format($bobot, 1), '0'), '.') }}%</td>
-                                        <td class="py-3 align-top text-slate-700">{{ $officialEvaluation->isSkala4() ? $officialEvaluation->$key . '/4 · ' . \App\Models\Evaluation::mutuLabel($officialEvaluation->$key) : $officialEvaluation->$key }}</td>
+                                        <td class="py-3 align-top text-slate-700">{{ \App\Models\Evaluation::skorDenganMutu($officialEvaluation->$key) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

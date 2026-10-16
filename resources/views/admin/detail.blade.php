@@ -444,6 +444,8 @@
                 Rp {{ number_format($evaluation->kenaikan_gaji_amount, 0, ',', '.') }}
             </p>
         @endif
+
+        @include('admin.partials.rincian-aspek', ['penilaian' => $evaluation, 'modelClass' => \App\Models\Evaluation::class, 'fileRoute' => 'evaluation.note.file'])
     @elseif($employee->penilaianUtamaManual())
         <p class="empty">Diisi manual oleh Penilai.</p>
     @else
@@ -720,6 +722,8 @@
                 Rp {{ number_format($officialEvaluation->kenaikan_gaji_amount, 0, ',', '.') }}
             </p>
         @endif
+
+        @include('admin.partials.rincian-aspek', ['penilaian' => $officialEvaluation, 'modelClass' => \App\Models\OfficialEvaluation::class, 'fileRoute' => 'official-evaluation.note.file'])
 
         @if($officialEvaluation->signature)
             <img src="{{ Storage::disk('private')->url($officialEvaluation->signature) }}" class="signature-saved">

@@ -413,11 +413,6 @@
     @foreach ($komponen as $key => $label)
         @php
             $nilaiMentah     = $evaluation->$key ?? 0;
-            // Penilaian skala 1-4 dikonversi ke persen (skor/4 x 100) agar
-            // kolom index I/A/B/C/D & poin tertimbang tetap sesuai.
-            if ($evaluation?->isSkala4()) {
-                $nilaiMentah = $nilaiMentah / 4 * 100;
-            }
             $bobotItem       = $bobot[$key];
             $totalBobot     += $bobotItem;
             $kolom           = $kolomIndex($nilaiMentah);

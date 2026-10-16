@@ -218,39 +218,74 @@ class Evaluation extends Model
         return implode(', ', $labels);
     }
 
-    public const SKOR_MIN = 1;
-    public const SKOR_MAX = 4;
-
     /**
-     * Nilai akhir 0-100 dari skor aspek skala 1-4: tiap skor dikonversi
-     * ke persen (skor / 4 x 100), lalu dibobot dengan WEIGHTS. Semua
-     * skor 4 = 100, semua 3 = 75, semua 2 = 50, semua 1 = 25.
+     * Nilai akhir 0-100: skor tiap aspek (0-100) dibobot dengan WEIGHTS.
      */
     public static function calculateScore(array $components): float
     {
         $total = 0;
 
         foreach (self::WEIGHTS as $key => $weight) {
-            $value = (float) ($components[$key] ?? 0);
-            $total += ($value / self::SKOR_MAX * 100) * ($weight / 100);
+            $total += (float) ($components[$key] ?? 0) * ($weight / 100);
         }
 
         return (int) round($total);
     }
 
-    /** Apakah penilaian ini memakai skala 1-4 (bukan data lama 0-100). */
-    public function isSkala4(): bool
+    /**
+     * Acuan mutu per skor aspek: [5 => ['label' => 'Istimewa', 'min' => 90, 'max' => 100], ...].
+     * Rentangnya diambil dari SCALE (I/A/B/C/D) supaya selalu sama dengan skala penilaian.
+     */
+    public static function mutuLevels(): array
     {
-        return $this->rubrik_versi === 'skala4';
+        $ranges = array_values(self::SCALE);
+        $levels = [];
+        $i = 0;
+
+        foreach (config('rubrik_kpi.mutu') as $level => $label) {
+            $levels[$level] = ['label' => $label, 'min' => $ranges[$i]['min'], 'max' => $ranges[$i]['max']];
+            $i++;
+        }
+
+        return $levels;
     }
 
-    /** Label mutu skor 1-4 (mis. 4 => "Sangat Baik"). */
-    public static function mutuLabel(int|float|null $skor): string
+    /** Skor terendah yang masih masuk satu mutu (batas bawah mutu terendah). */
+    public const SKOR_MIN = 35;
+
+    /** Level mutu (5..1) untuk satu skor; null kalau skor kosong atau di bawah rentang terendah. */
+    public static function mutuLevelDari(int|float|string|null $skor): ?int
     {
-        return config('rubrik_kpi.mutu')[(int) $skor] ?? '-';
+        if ($skor === null || $skor === '') {
+            return null;
+        }
+
+        foreach (self::mutuLevels() as $level => $mutu) {
+            if ($skor >= $mutu['min']) {
+                return $level;
+            }
+        }
+
+        return null;
     }
 
-    /** Rubrik satu aspek: ['indikator' => [4=>..,3=>..,2=>..,1=>..]|null, ...]. */
+    /** Label mutu untuk satu skor (mis. 85 => "Sangat Baik"); null kalau di bawah rentang terendah. */
+    public static function mutuDari(int|float|null $skor): ?string
+    {
+        $level = self::mutuLevelDari($skor);
+
+        return $level ? self::mutuLevels()[$level]['label'] : null;
+    }
+
+    /** "85 · Sangat Baik" untuk tabel hasil penilaian. */
+    public static function skorDenganMutu(int|float|null $skor): string
+    {
+        $mutu = self::mutuDari($skor);
+
+        return $mutu ? $skor . ' · ' . $mutu : (string) $skor;
+    }
+
+    /** Rubrik satu aspek: ['indikator' => [5=>..,4=>..,3=>..,2=>..,1=>..]|null, ...]. */
     public static function rubrik(string $aspek): array
     {
         return config("rubrik_kpi.pegawai.$aspek", ['indikator' => null]);

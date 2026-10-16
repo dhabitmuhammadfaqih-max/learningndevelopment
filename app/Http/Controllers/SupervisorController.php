@@ -172,7 +172,7 @@ class SupervisorController extends Controller
                 'integritas'                                         => $validated['integritas'],
                 'pengetahuan_teknik_operasi'                         => $validated['pengetahuan_teknik_operasi'],
                 'score'                                              => $score,
-                'rubrik_versi'                                       => 'skala4',
+                'rubrik_versi'                                       => 'skala100',
                 'feedback'                                           => $validated['feedback'],
                 'teguran'                                            => $teguranValue,
                 'recommendation'                                     => $recommendationValue,
@@ -214,6 +214,13 @@ class SupervisorController extends Controller
 
         foreach (OfficialEvaluation::WEIGHTS as $aspek => $_) {
             $text = trim((string) $request->input("catatan.$aspek", ''));
+            $fileBaru = $request->file("catatan_file.$aspek");
+            if ($fileBaru && (! $fileBaru->isValid() || ! is_readable($fileBaru->getPathname()))) {
+                $errors["catatan_file.$aspek"] = 'File bukti untuk aspek ' . OfficialEvaluation::LABELS[$aspek] . ' gagal terunggah. Pilih ulang file-nya (maks. 5 MB), lalu simpan lagi.';
+
+                continue;
+            }
+
             $adaFileBaru = $request->hasFile("catatan_file.$aspek");
             $adaFileLama = $existing->get($aspek)?->file_path && ! $request->input("hapus_file.$aspek");
 
@@ -246,7 +253,12 @@ class SupervisorController extends Controller
             }
 
             if ($file) {
-                $path = $file->store('official-evaluation-notes/' . $evaluation->id, 'private');
+                // Baca lewat getPathname() (bukan getRealPath() yang dipakai ->store())
+                // supaya tidak error "Path cannot be empty" di lingkungan tertentu (mis. Windows).
+                $path = 'official-evaluation-notes/' . $evaluation->id . '/' . $file->hashName();
+                $handle = fopen($file->getPathname(), 'r');
+                Storage::disk('private')->put($path, $handle);
+                fclose($handle);
                 $name = $file->getClientOriginalName();
             }
 
@@ -352,7 +364,7 @@ class SupervisorController extends Controller
             'integritas'                                         => $validated['integritas'],
             'pengetahuan_teknik_operasi'                         => $validated['pengetahuan_teknik_operasi'],
             'score'                                              => $score,
-            'rubrik_versi'                                       => 'skala4',
+            'rubrik_versi'                                       => 'skala100',
             'feedback'                                           => $validated['feedback'],
             'teguran'                                            => $teguranValue,
             'recommendation'                                     => $recommendationValue,
@@ -567,15 +579,15 @@ class SupervisorController extends Controller
     private function validateOfficialEvaluationInput(Request $request, User $pejabat, bool $signatureRequired = true): array
     {
         $validated = $request->validate([
-            'kepemimpinan'                                      => 'required|integer|between:1,4',
-            'kemampuan_merencanakan_mengoordinasikan'            => 'required|integer|between:1,4',
-            'kemampuan_analisa_evaluasi_pengambilan_keputusan'   => 'required|integer|between:1,4',
-            'kemampuan_memotivasi_aplikasi_manajemen'            => 'required|integer|between:1,4',
-            'tanggung_jawab_manajemen'                           => 'required|integer|between:1,4',
-            'kerjasama'                                          => 'required|integer|between:1,4',
-            'prakarsa'                                           => 'required|integer|between:1,4',
-            'integritas'                                         => 'required|integer|between:1,4',
-            'pengetahuan_teknik_operasi'                         => 'required|integer|between:1,4',
+            'kepemimpinan'                                      => 'required|integer|between:35,100',
+            'kemampuan_merencanakan_mengoordinasikan'            => 'required|integer|between:35,100',
+            'kemampuan_analisa_evaluasi_pengambilan_keputusan'   => 'required|integer|between:35,100',
+            'kemampuan_memotivasi_aplikasi_manajemen'            => 'required|integer|between:35,100',
+            'tanggung_jawab_manajemen'                           => 'required|integer|between:35,100',
+            'kerjasama'                                          => 'required|integer|between:35,100',
+            'prakarsa'                                           => 'required|integer|between:35,100',
+            'integritas'                                         => 'required|integer|between:35,100',
+            'pengetahuan_teknik_operasi'                         => 'required|integer|between:35,100',
             'feedback'                                           => 'required|string|min:10',
             'teguran_pernah'                                     => 'nullable|in:tidak,ya',
             'teguran'                                            => 'nullable|string|max:1000',

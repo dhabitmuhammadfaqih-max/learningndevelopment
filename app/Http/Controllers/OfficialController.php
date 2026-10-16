@@ -594,7 +594,7 @@ class OfficialController extends Controller
                 'kerajinan'                   => $validated['kerajinan'],
                 'kerjasama'                   => $validated['kerjasama'],
                 'score'                       => $score,
-                'rubrik_versi'                => 'skala4',
+                'rubrik_versi'                => 'skala100',
                 'feedback'                    => $validated['feedback'],
                 'teguran'                     => $teguranValue,
                 'recommendation'              => $recommendationValue,
@@ -647,6 +647,13 @@ class OfficialController extends Controller
 
         foreach (Evaluation::WEIGHTS as $aspek => $_) {
             $text = trim((string) $request->input("catatan.$aspek", ''));
+            $fileBaru = $request->file("catatan_file.$aspek");
+            if ($fileBaru && (! $fileBaru->isValid() || ! is_readable($fileBaru->getPathname()))) {
+                $errors["catatan_file.$aspek"] = 'File bukti untuk aspek ' . Evaluation::LABELS[$aspek] . ' gagal terunggah. Pilih ulang file-nya (maks. 5 MB), lalu simpan lagi.';
+
+                continue;
+            }
+
             $adaFileBaru = $request->hasFile("catatan_file.$aspek");
             $adaFileLama = $existing->get($aspek)?->file_path && ! $request->input("hapus_file.$aspek");
 
@@ -675,7 +682,12 @@ class OfficialController extends Controller
             }
 
             if ($file) {
-                $path = $file->store('evaluation-notes/' . $evaluation->id, 'private');
+                // Baca lewat getPathname() (bukan getRealPath() yang dipakai ->store())
+                // supaya tidak error "Path cannot be empty" di lingkungan tertentu (mis. Windows).
+                $path = 'evaluation-notes/' . $evaluation->id . '/' . $file->hashName();
+                $handle = fopen($file->getPathname(), 'r');
+                Storage::disk('private')->put($path, $handle);
+                fclose($handle);
                 $name = $file->getClientOriginalName();
             }
 
@@ -786,7 +798,7 @@ class OfficialController extends Controller
             'kerajinan'                   => $validated['kerajinan'],
             'kerjasama'                   => $validated['kerjasama'],
             'score'                       => $score,
-            'rubrik_versi'                => 'skala4',
+            'rubrik_versi'                => 'skala100',
             'feedback'                    => $validated['feedback'],
             'teguran'                     => $teguranValue,
             'recommendation'              => $recommendationValue,
@@ -1651,15 +1663,15 @@ class OfficialController extends Controller
     private function validateEvaluationInput(Request $request, User $employee, bool $signatureRequired = true): array
     {
         $validated = $request->validate([
-            'pengetahuan_kerja'           => 'required|integer|between:1,4',
-            'penguasaan_peralatan'        => 'required|integer|between:1,4',
-            'volume_kerja'                => 'required|integer|between:1,4',
-            'mutu_tanggung_jawab'         => 'required|integer|between:1,4',
-            'disiplin_dedikasi_loyalitas' => 'required|integer|between:1,4',
-            'prakarsa'                    => 'required|integer|between:1,4',
-            'daya_serap'                  => 'required|integer|between:1,4',
-            'kerajinan'                   => 'required|integer|between:1,4',
-            'kerjasama'                   => 'required|integer|between:1,4',
+            'pengetahuan_kerja'           => 'required|integer|between:35,100',
+            'penguasaan_peralatan'        => 'required|integer|between:35,100',
+            'volume_kerja'                => 'required|integer|between:35,100',
+            'mutu_tanggung_jawab'         => 'required|integer|between:35,100',
+            'disiplin_dedikasi_loyalitas' => 'required|integer|between:35,100',
+            'prakarsa'                    => 'required|integer|between:35,100',
+            'daya_serap'                  => 'required|integer|between:35,100',
+            'kerajinan'                   => 'required|integer|between:35,100',
+            'kerjasama'                   => 'required|integer|between:35,100',
             // Catatan per aspek: teks dan/atau satu file bukti (opsional).
             'catatan'                     => 'nullable|array',
             'catatan.*'                   => 'nullable|string|max:2000',
