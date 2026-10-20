@@ -44,6 +44,11 @@
             'icon'  => 'briefcase',
         ] : null,
         $role === 'hrd' ? [
+            'route' => 'admin.progress',
+            'label' => 'Progress Penilaian',
+            'icon'  => 'chart',
+        ] : null,
+        $role === 'hrd' ? [
             'route' => 'admin.accounts',
             'label' => 'Semua Akun',
             'icon'  => 'grid',
@@ -174,6 +179,9 @@
                                         @break
                                     @case('key')
                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5"><circle cx="8" cy="15" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="m10.5 12.5 8-8M16 6l2 2M19 3l2 2"/></svg>
+                                        @break
+                                    @case('chart')
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
                                         @break
                                     @case('shield')
                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3 4 6v6c0 4.5 3.2 8.3 8 9 4.8-.7 8-4.5 8-9V6l-8-3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/></svg>

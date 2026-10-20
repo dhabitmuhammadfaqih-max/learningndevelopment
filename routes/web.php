@@ -465,6 +465,14 @@ Route::middleware('auth')->group(function () {
                 [HrdController::class, 'employeesIndex']
             )->name('employees');
 
+            // Pantau progress penilaian semua pegawai & pejabat (korelasi ->
+            // tanggapan -> kehadiran -> dinilai -> TTD) - lihat
+            // HrdController::progress().
+            Route::get(
+                '/progress',
+                [HrdController::class, 'progress']
+            )->name('progress');
+
             Route::get(
                 '/pejabat',
                 [HrdController::class, 'officialsIndex']

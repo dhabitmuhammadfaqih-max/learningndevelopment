@@ -577,6 +577,230 @@ class HrdController extends Controller
         return view('admin.officials', compact('officials', 'officialUnits', 'tahun', 'availableTahun'));
     }
 
+    /**
+     * Halaman "Progress Penilaian": HRD memantau tiap pegawai & pejabat
+     * sudah sampai tahap mana, dari penunjukan korelasi sampai tanda
+     * tangan HRD. Syarat tiap tahap sengaja disamakan dengan yang dipakai
+     * index()/employeesIndex()/officialsIndex() & ManagesKorelasi supaya
+     * angkanya konsisten dengan halaman lain.
+     *
+     * Tahap (berurutan):
+     *  1. kehadiran   - HRD sudah mengisi kehadiran
+     *  2. korelasi    - Penilai/Atasan sudah menunjuk korelasi (KorelasiAssignment)
+     *  3. tanggapan   - korelasi sudah memberi tanggapan (Feedback)
+     *  4. dinilai     - Penilai sudah menilai (Evaluation / OfficialEvaluation)
+     *  5. ttd_pegawai - pegawai/pejabat sudah tanda tangan
+     *  6. ttd_hrd     - HRD sudah tanda tangan
+     *
+     * Catatan: korelasi_assignments & feedbacks tidak punya kolom tahun
+     * (lihat KorelasiAssignment & Feedback), jadi tahap 1-2 tidak ikut
+     * selector tahun; tahap 4-6 mengikuti tahun yang dipilih.
+     */
+    public function progress(Request $request)
+    {
+        $tahun = $this->selectedTahun($request);
+        $availableTahun = $this->availableTahunOptions();
+
+        $employees = User::where('role', 'pegawai')
+            ->orderBy('name')
+            ->with(['supervisor', 'atasanPejabat'])
+            ->withCount(['feedbacksReceived', 'korelasiPemberi'])
+            ->withCount([
+                'evaluations as primary_evaluation_count' => function ($query) use ($tahun) {
+                    $query->whereColumn('official_id', 'users.supervisor_id')->tahunAktif($tahun);
+                },
+                'evaluations as primary_evaluation_employee_signed_count' => function ($query) use ($tahun) {
+                    $query->whereColumn('official_id', 'users.supervisor_id')
+                        ->tahunAktif($tahun)
+                        ->whereNotNull('employee_signature');
+                },
+                'evaluations as primary_evaluation_hrd_signed_count' => function ($query) use ($tahun) {
+                    $query->whereColumn('official_id', 'users.supervisor_id')
+                        ->tahunAktif($tahun)
+                        ->whereNotNull('hrd_signature');
+                },
+            ])
+            ->get();
+
+        $officials = User::where('role', 'pejabat')
+            ->orderBy('name')
+            ->with(['supervisor', 'atasanPenilaiPejabat'])
+            ->withCount(['feedbacksReceived', 'korelasiPemberi'])
+            ->withCount([
+                'officialEvaluations as official_evaluation_count' => function ($query) use ($tahun) {
+                    $query->whereColumn('supervisor_id', 'users.supervisor_id')->tahunAktif($tahun);
+                },
+                'officialEvaluations as official_evaluation_employee_signed_count' => function ($query) use ($tahun) {
+                    $query->whereColumn('supervisor_id', 'users.supervisor_id')
+                        ->whereNotNull('employee_signature')
+                        ->tahunAktif($tahun);
+                },
+                'officialEvaluations as official_evaluation_hrd_signed_count' => function ($query) use ($tahun) {
+                    $query->whereColumn('supervisor_id', 'users.supervisor_id')
+                        ->whereNotNull('hrd_signature')
+                        ->tahunAktif($tahun);
+                },
+            ])
+            ->get();
+
+        $rows = $employees
+            ->map(fn (User $user) => $this->buildProgressRow($user, false))
+            ->concat($officials->map(fn (User $user) => $this->buildProgressRow($user, true)))
+            ->values();
+
+        $stageLabels = [
+            'kehadiran'   => 'Kehadiran (HRD)',
+            'korelasi'    => 'Korelasi Ditunjuk',
+            'tanggapan'   => 'Tanggapan Korelasi',
+            'dinilai'     => 'Dinilai Penilai',
+            'ttd_pegawai' => 'TTD Pegawai/Pejabat',
+            'ttd_hrd'     => 'TTD HRD',
+        ];
+
+        // Ringkasan per tahap: berapa orang yang tahap itu sudah beres.
+        $stageSummary = collect($stageLabels)->map(function ($label, $key) use ($rows) {
+            return [
+                'key'   => $key,
+                'label' => $label,
+                'done'  => $rows->filter(fn ($row) => $row['stages'][$key]['done'])->count(),
+                'total' => $rows->count(),
+            ];
+        })->values();
+
+        $completeCount = $rows->where('complete', true)->count();
+
+        return view('admin.progress', compact(
+            'rows',
+            'stageLabels',
+            'stageSummary',
+            'completeCount',
+            'tahun',
+            'availableTahun'
+        ));
+    }
+
+    /**
+     * Susun satu baris progress untuk pegawai ($isPejabat = false) atau
+     * pejabat ($isPejabat = true). Mengandalkan withCount() dari progress().
+     */
+    private function buildProgressRow(User $user, bool $isPejabat): array
+    {
+        if ($isPejabat) {
+            $min = User::MIN_TANGGAPAN_KORELASI_PEJABAT;
+            $evaluationCount = (int) $user->official_evaluation_count;
+            $employeeSignedCount = (int) $user->official_evaluation_employee_signed_count;
+            $hrdSignedCount = (int) $user->official_evaluation_hrd_signed_count;
+            $penilaiManual = $user->tanggapanPenilaiPejabatManual();
+            $bypassSign = $penilaiManual;
+        } else {
+            $min = $user->is_spg ? 0 : User::MIN_TANGGAPAN_KORELASI;
+            $evaluationCount = (int) $user->primary_evaluation_count;
+            $employeeSignedCount = (int) $user->primary_evaluation_employee_signed_count;
+            $hrdSignedCount = (int) $user->primary_evaluation_hrd_signed_count;
+            $penilaiManual = $user->penilaianUtamaManual();
+            $bypassSign = $penilaiManual || $user->tanggapanAtasanManual();
+        }
+
+        $assigned = (int) $user->korelasi_pemberi_count;
+        $received = (int) $user->feedbacks_received_count;
+        $roleLabel = $isPejabat ? 'Pejabat' : 'Pegawai';
+
+        $stages = [];
+
+        // 1. Kehadiran diisi HRD
+        $kehadiran = $user->kehadiranSudahDiisiHrd();
+        $stages['kehadiran'] = [
+            'done'   => $kehadiran,
+            'detail' => $kehadiran ? 'Sudah diisi' : 'Belum diisi',
+        ];
+
+        // 2. Korelasi ditunjuk
+        $stages['korelasi'] = [
+            'done'   => $min === 0 || $assigned >= $min || $received >= $min,
+            'detail' => $min === 0 ? "Opsional ({$assigned})" : "{$assigned}/{$min}",
+        ];
+
+        // 3. Korelasi sudah memberi tanggapan
+        $stages['tanggapan'] = [
+            'done'   => $received >= $min,
+            'detail' => $min === 0 ? "Opsional ({$received})" : "{$received}/{$min}",
+        ];
+
+        // 4. Dinilai Penilai
+        if ($evaluationCount > 0) {
+            $dinilaiDetail = 'Sudah dinilai';
+        } elseif ($penilaiManual) {
+            $dinilaiDetail = 'Dinilai manual';
+        } elseif (! $user->supervisor_id) {
+            $dinilaiDetail = 'Penilai belum ditugaskan';
+        } else {
+            $dinilaiDetail = 'Belum dinilai';
+        }
+        $stages['dinilai'] = [
+            'done'   => $evaluationCount > 0 || $penilaiManual,
+            'detail' => $dinilaiDetail,
+        ];
+
+        // 5. Tanda tangan pegawai/pejabat (dilewati kalau penilaian manual,
+        // sama seperti syarat "siap tanda tangan HRD" di index()).
+        if ($employeeSignedCount > 0) {
+            $ttdDetail = 'Sudah TTD';
+        } elseif ($bypassSign) {
+            $ttdDetail = 'Tidak perlu (manual)';
+        } else {
+            $ttdDetail = "Belum TTD {$roleLabel}";
+        }
+        $stages['ttd_pegawai'] = [
+            'done'   => $employeeSignedCount > 0 || $bypassSign,
+            'detail' => $ttdDetail,
+        ];
+
+        // 6. Tanda tangan HRD
+        $stages['ttd_hrd'] = [
+            'done'   => $hrdSignedCount > 0,
+            'detail' => $hrdSignedCount > 0 ? 'Sudah TTD HRD' : 'Belum TTD HRD',
+        ];
+
+        $labels = [
+            'kehadiran'   => 'Kehadiran (HRD)',
+            'korelasi'    => 'Korelasi Ditunjuk',
+            'tanggapan'   => 'Tanggapan Korelasi',
+            'dinilai'     => 'Dinilai Penilai',
+            'ttd_pegawai' => "TTD {$roleLabel}",
+            'ttd_hrd'     => 'TTD HRD',
+        ];
+
+        $doneCount = 0;
+        $currentKey = null;
+        foreach ($stages as $key => $stage) {
+            $stages[$key]['label'] = $labels[$key];
+            if ($stage['done']) {
+                $doneCount++;
+            } elseif ($currentKey === null) {
+                $currentKey = $key;
+            }
+        }
+
+        $total = count($stages);
+
+        return [
+            'id'          => $user->id,
+            'name'        => $user->name,
+            'username'    => $user->username,
+            'role'        => $user->role,
+            'is_spg'      => (bool) ($user->is_spg ?? false),
+            'unit'        => $user->unit_kerja ?: 'Tanpa Unit',
+            'penilai'     => $user->supervisor?->name,
+            'stages'      => $stages,
+            'done_count'  => $doneCount,
+            'total'       => $total,
+            'percent'     => (int) round(($doneCount / $total) * 100),
+            'current_key' => $currentKey ?? 'selesai',
+            'current'     => $currentKey ? 'Menunggu: ' . $labels[$currentKey] : 'Selesai',
+            'complete'    => $currentKey === null,
+        ];
+    }
+
     public function storeAccount(Request $request)
     {
         $validated = $request->validate([
