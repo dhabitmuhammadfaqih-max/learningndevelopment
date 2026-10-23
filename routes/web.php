@@ -473,6 +473,12 @@ Route::middleware('auth')->group(function () {
                 [HrdController::class, 'progress']
             )->name('progress');
 
+            // Download Excel (berformat) dari halaman progress, ikut filter.
+            Route::get(
+                '/progress/export',
+                [HrdController::class, 'progressExport']
+            )->name('progress.export');
+
             Route::get(
                 '/pejabat',
                 [HrdController::class, 'officialsIndex']

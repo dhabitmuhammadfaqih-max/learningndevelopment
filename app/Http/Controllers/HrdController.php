@@ -21,6 +21,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class HrdController extends Controller
 {
@@ -603,6 +609,70 @@ class HrdController extends Controller
         $tahun = $this->selectedTahun($request);
         $availableTahun = $this->availableTahunOptions();
 
+        $rows = $this->progressRows($tahun);
+
+        $stageLabels = $this->progressStageLabels();
+
+        // Ringkasan per tahap: berapa orang yang tahap itu sudah beres.
+        $stageSummary = collect($stageLabels)->map(function ($label, $key) use ($rows) {
+            return [
+                'key'   => $key,
+                'label' => $label,
+                'done'  => $rows->filter(fn ($row) => $row['stages'][$key]['done'])->count(),
+                'total' => $rows->count(),
+            ];
+        })->values();
+
+        $completeCount = $rows->where('complete', true)->count();
+
+        // Opsi filter Penilai: tiap penilai + jumlah orang yang dinilainya.
+        $penilaiOptions = $rows
+            ->filter(fn ($row) => $row['penilai_id'] && $row['penilai'])
+            ->unique('penilai_id')
+            ->sortBy('penilai', SORT_NATURAL | SORT_FLAG_CASE)
+            ->map(fn ($row) => [
+                'id'    => $row['penilai_id'],
+                'name'  => $row['penilai'],
+                'count' => $rows->where('penilai_id', $row['penilai_id'])->count(),
+            ])
+            ->values();
+
+        $tanpaPenilaiCount = $rows->filter(fn ($row) => ! $row['penilai_id'])->count();
+
+        return view('admin.progress', compact(
+            'rows',
+            'stageLabels',
+            'stageSummary',
+            'completeCount',
+            'penilaiOptions',
+            'tanpaPenilaiCount',
+            'tahun',
+            'availableTahun'
+        ));
+    }
+
+    /**
+     * Label tahap progress, berurutan. Dipakai halaman progress & export Excel.
+     */
+    private function progressStageLabels(): array
+    {
+        return [
+            'kehadiran'   => 'Kehadiran (HRD)',
+            'korelasi'    => 'Korelasi Ditunjuk',
+            'tanggapan'   => 'Tanggapan Korelasi',
+            'dinilai'     => 'Dinilai Penilai',
+            'atasan'      => 'TTD Atasan Penilai',
+            'ttd_pegawai' => 'TTD Pegawai/Pejabat',
+            'ttd_hrd'     => 'TTD HRD',
+        ];
+    }
+
+    /**
+     * Semua baris progress (pegawai lalu pejabat) untuk satu tahun.
+     * Dipakai bersama oleh progress() dan progressExport().
+     */
+    private function progressRows(string $tahun)
+    {
         $employees = User::where('role', 'pegawai')
             ->orderBy('name')
             ->with(['supervisor', 'atasanPejabat'])
@@ -656,57 +726,219 @@ class HrdController extends Controller
             ])
             ->get();
 
-        $rows = $employees
+        return $employees
             ->map(fn (User $user) => $this->buildProgressRow($user, false))
             ->concat($officials->map(fn (User $user) => $this->buildProgressRow($user, true)))
             ->values();
+    }
 
-        $stageLabels = [
-            'kehadiran'   => 'Kehadiran (HRD)',
-            'korelasi'    => 'Korelasi Ditunjuk',
-            'tanggapan'   => 'Tanggapan Korelasi',
-            'dinilai'     => 'Dinilai Penilai',
-            'atasan'      => 'TTD Atasan Penilai',
-            'ttd_pegawai' => 'TTD Pegawai/Pejabat',
-            'ttd_hrd'     => 'TTD HRD',
-        ];
+    /**
+     * Download Excel (.xlsx berformat, bukan CSV) dari halaman Progress
+     * Penilaian. Menerima filter yang sama dengan halaman: q, role,
+     * penilai (id atau "none"), posisi (kunci tahap atau "selesai").
+     */
+    public function progressExport(Request $request)
+    {
+        $tahun = $this->selectedTahun($request);
+        $stageLabels = $this->progressStageLabels();
 
-        // Ringkasan per tahap: berapa orang yang tahap itu sudah beres.
-        $stageSummary = collect($stageLabels)->map(function ($label, $key) use ($rows) {
-            return [
-                'key'   => $key,
-                'label' => $label,
-                'done'  => $rows->filter(fn ($row) => $row['stages'][$key]['done'])->count(),
-                'total' => $rows->count(),
-            ];
+        $q       = strtolower(trim((string) $request->query('q', '')));
+        $role    = (string) $request->query('role', '');
+        $penilai = (string) $request->query('penilai', '');
+        $posisi  = (string) $request->query('posisi', '');
+
+        $rows = $this->progressRows($tahun)->filter(function ($row) use ($q, $role, $penilai, $posisi) {
+            $haystack = strtolower($row['name'] . ' ' . $row['username'] . ' ' . $row['unit'] . ' ' . ($row['penilai'] ?? ''));
+
+            return ($q === '' || str_contains($haystack, $q))
+                && ($role === '' || $row['role'] === $role)
+                && ($penilai === '' || ($row['penilai_id'] ? (string) $row['penilai_id'] : 'none') === $penilai)
+                && ($posisi === '' || $row['current_key'] === $posisi);
         })->values();
 
-        $completeCount = $rows->where('complete', true)->count();
+        // Deskripsi filter yang aktif, ditulis di bawah judul sheet.
+        $filterInfo = [];
+        if ($q !== '') { $filterInfo[] = 'Cari: ' . $q; }
+        if ($role !== '') { $filterInfo[] = 'Role: ' . $role; }
+        if ($penilai === 'none') {
+            $filterInfo[] = 'Penilai: tanpa penilai';
+        } elseif ($penilai !== '') {
+            $filterInfo[] = 'Penilai: ' . (optional($this->progressRows($tahun)->firstWhere('penilai_id', (int) $penilai))['penilai'] ?? $penilai);
+        }
+        if ($posisi !== '') {
+            $filterInfo[] = 'Posisi: ' . ($posisi === 'selesai' ? 'Selesai' : 'Menunggu ' . ($stageLabels[$posisi] ?? $posisi));
+        }
 
-        // Opsi filter Penilai: tiap penilai + jumlah orang yang dinilainya.
-        $penilaiOptions = $rows
-            ->filter(fn ($row) => $row['penilai_id'] && $row['penilai'])
-            ->unique('penilai_id')
-            ->sortBy('penilai', SORT_NATURAL | SORT_FLAG_CASE)
-            ->map(fn ($row) => [
-                'id'    => $row['penilai_id'],
-                'name'  => $row['penilai'],
-                'count' => $rows->where('penilai_id', $row['penilai_id'])->count(),
-            ])
-            ->values();
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Progress Penilaian');
 
-        $tanpaPenilaiCount = $rows->filter(fn ($row) => ! $row['penilai_id'])->count();
+        $headers = array_merge(
+            ['No', 'Nama', 'Username', 'Role', 'Unit Kerja', 'Penilai'],
+            array_values($stageLabels),
+            ['Posisi Saat Ini', 'Progress']
+        );
+        $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
+        $headerRow = 4;
 
-        return view('admin.progress', compact(
-            'rows',
-            'stageLabels',
-            'stageSummary',
-            'completeCount',
-            'penilaiOptions',
-            'tanpaPenilaiCount',
-            'tahun',
-            'availableTahun'
-        ));
+        // Judul
+        $sheet->setCellValueExplicit('A1', 'Progress Penilaian Tahun ' . $tahun, DataType::TYPE_STRING);
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+        $sheet->setCellValueExplicit(
+            'A2',
+            'Diunduh ' . now()->format('d-m-Y H:i') . ' | ' . ($filterInfo ? implode(' | ', $filterInfo) : 'Semua data'),
+            DataType::TYPE_STRING
+        );
+        $sheet->getStyle('A2')->getFont()->getColor()->setRGB('64748B');
+
+        // Header tabel
+        foreach ($headers as $i => $label) {
+            $sheet->setCellValueExplicit(
+                \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1) . $headerRow,
+                $label,
+                DataType::TYPE_STRING
+            );
+        }
+        $sheet->getStyle("A{$headerRow}:{$lastCol}{$headerRow}")->applyFromArray([
+            'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '2563EB']],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical'   => Alignment::VERTICAL_CENTER,
+                'wrapText'   => true,
+            ],
+        ]);
+        $sheet->getRowDimension($headerRow)->setRowHeight(32);
+
+        // Isi
+        $stageStart = 7; // kolom G = tahap pertama
+        $r = $headerRow;
+        foreach ($rows as $n => $row) {
+            $r++;
+            $sheet->setCellValue("A{$r}", $n + 1);
+            $sheet->setCellValueExplicit("B{$r}", $row['name'], DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("C{$r}", (string) $row['username'], DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("D{$r}", ucfirst($row['role']) . ($row['is_spg'] ? ' (SPG)' : ''), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("E{$r}", $row['unit'], DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("F{$r}", $row['penilai'] ?? '-', DataType::TYPE_STRING);
+
+            $col = $stageStart;
+            foreach ($row['stages'] as $key => $stage) {
+                $isCurrent = $row['current_key'] === $key;
+                $coord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col) . $r;
+
+                $mark = $stage['done'] ? '✓ ' : ($isCurrent ? '● ' : '');
+                $sheet->setCellValueExplicit($coord, $mark . $stage['detail'], DataType::TYPE_STRING);
+
+                $fill = $stage['done'] ? 'DCFCE7' : ($isCurrent ? 'FEF3C7' : 'F8FAFC');
+                $color = $stage['done'] ? '166534' : ($isCurrent ? '92400E' : '64748B');
+                $sheet->getStyle($coord)->applyFromArray([
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $fill]],
+                    'font' => ['color' => ['rgb' => $color]],
+                ]);
+                $col++;
+            }
+
+            $posCoord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col) . $r;
+            $pctCoord = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col + 1) . $r;
+
+            $sheet->setCellValueExplicit(
+                $posCoord,
+                $row['complete']
+                    ? 'Selesai'
+                    : 'Menunggu: ' . $row['stages'][$row['current_key']]['label'],
+                DataType::TYPE_STRING
+            );
+            $sheet->setCellValue($pctCoord, $row['percent'] / 100);
+            $sheet->getStyle($pctCoord)->getNumberFormat()->setFormatCode('0%');
+            $sheet->getStyle($posCoord)->getFont()->setBold(true)->getColor()->setRGB($row['complete'] ? '166534' : '92400E');
+        }
+
+        $lastRow = max($r, $headerRow);
+
+        // Garis tabel, penyelarasan, lebar kolom
+        $sheet->getStyle("A{$headerRow}:{$lastCol}{$lastRow}")->applyFromArray([
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
+        ]);
+        $sheet->getStyle("A" . ($headerRow + 1) . ":{$lastCol}{$lastRow}")
+            ->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+        $sheet->getStyle("A" . ($headerRow + 1) . ":A{$lastRow}")
+            ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+        $widths = ['A' => 5, 'B' => 28, 'C' => 18, 'D' => 14, 'E' => 22, 'F' => 24];
+        foreach ($widths as $letter => $width) {
+            $sheet->getColumnDimension($letter)->setWidth($width);
+        }
+        for ($c = $stageStart; $c < $stageStart + count($stageLabels); $c++) {
+            $sheet->getColumnDimension(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c))->setWidth(20);
+        }
+        $posLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($stageStart + count($stageLabels));
+        $pctLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($stageStart + count($stageLabels) + 1);
+        $sheet->getColumnDimension($posLetter)->setWidth(34);
+        $sheet->getColumnDimension($pctLetter)->setWidth(11);
+        $sheet->getStyle("{$pctLetter}" . ($headerRow + 1) . ":{$pctLetter}{$lastRow}")
+            ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+        $sheet->setAutoFilter("A{$headerRow}:{$lastCol}{$lastRow}");
+        $sheet->freezePane('C' . ($headerRow + 1));
+        $sheet->getPageSetup()->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE);
+        $sheet->getPageSetup()->setFitToWidth(1)->setFitToHeight(0);
+        $sheet->getSheetView()->setZoomScale(90);
+
+        // ---- Sheet 2: Ringkasan per tahap (dari data yang sama) ----
+        $summary = $spreadsheet->createSheet();
+        $summary->setTitle('Ringkasan');
+        $summary->setCellValueExplicit('A1', 'Ringkasan Progress Tahun ' . $tahun, DataType::TYPE_STRING);
+        $summary->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+
+        foreach (['Tahap', 'Selesai', 'Total', 'Persen'] as $i => $label) {
+            $summary->setCellValueExplicit(
+                \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1) . '3',
+                $label,
+                DataType::TYPE_STRING
+            );
+        }
+        $summary->getStyle('A3:D3')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '2563EB']],
+        ]);
+
+        $total = $rows->count();
+        $sr = 3;
+        foreach ($stageLabels as $key => $label) {
+            $sr++;
+            $done = $rows->filter(fn ($row) => $row['stages'][$key]['done'])->count();
+            $summary->setCellValueExplicit("A{$sr}", $label, DataType::TYPE_STRING);
+            $summary->setCellValue("B{$sr}", $done);
+            $summary->setCellValue("C{$sr}", $total);
+            $summary->setCellValue("D{$sr}", $total > 0 ? $done / $total : 0);
+        }
+        $sr++;
+        $completeAll = $rows->where('complete', true)->count();
+        $summary->setCellValueExplicit("A{$sr}", 'Selesai semua tahap', DataType::TYPE_STRING);
+        $summary->setCellValue("B{$sr}", $completeAll);
+        $summary->setCellValue("C{$sr}", $total);
+        $summary->setCellValue("D{$sr}", $total > 0 ? $completeAll / $total : 0);
+        $summary->getStyle("A{$sr}:D{$sr}")->getFont()->setBold(true);
+        $summary->getStyle("D4:D{$sr}")->getNumberFormat()->setFormatCode('0%');
+        $summary->getStyle("A3:D{$sr}")->applyFromArray([
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
+        ]);
+        $summary->getColumnDimension('A')->setWidth(28);
+        foreach (['B', 'C', 'D'] as $letter) {
+            $summary->getColumnDimension($letter)->setWidth(12);
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $filename = 'progress-penilaian-' . $tahun . '.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+            $spreadsheet->disconnectWorksheets();
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     /**

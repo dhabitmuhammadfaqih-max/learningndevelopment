@@ -146,6 +146,35 @@
     #hrd-page .pg-link:hover {
         text-decoration: underline;
     }
+    /* Selector sengaja sespesifik .filter-bar .btn-reset-filter (styles.blade)
+       supaya warna hijau tidak tertimpa style tombol abu-abu bawaan. */
+    #hrd-page .filter-bar .pg-export {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        text-decoration: none;
+        background: #16a34a;
+        color: #ffffff;
+        font-weight: 700;
+        padding: 10px 18px;
+        border-radius: 12px;
+        white-space: nowrap;
+        box-shadow: 0 6px 14px -6px rgba(22, 163, 74, 0.7);
+        transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+    }
+
+    #hrd-page .filter-bar .pg-export:hover {
+        background: #15803d;
+        transform: translateY(-1px);
+        box-shadow: 0 10px 18px -8px rgba(22, 163, 74, 0.8);
+    }
+
+    #hrd-page .filter-bar .pg-export svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+    }
+
     /* ---------- Mobile: baris tabel jadi kartu ---------- */
     @media (max-width: 720px) {
         #hrd-page .hero-banner {
@@ -179,6 +208,11 @@
 
         #hrd-page .filter-bar .filter-count {
             flex: 1 1 100%;
+        }
+
+        #hrd-page .filter-bar .pg-export {
+            flex: 1 1 100%;
+            justify-content: center;
         }
 
         #hrd-page .pg-legend {
@@ -311,6 +345,15 @@
 
         <button type="button" class="btn-reset-filter" onclick="resetProgressFilter()">Reset</button>
 
+        <a id="progress-export"
+           class="btn-reset-filter pg-export"
+           href="{{ route('admin.progress.export', ['tahun' => $tahun]) }}"
+           data-base="{{ route('admin.progress.export') }}"
+           data-tahun="{{ $tahun }}">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            Download Excel
+        </a>
+
         <span class="filter-count" id="progress-filter-count"></span>
     </div>
 
@@ -431,6 +474,27 @@
         if (count) {
             count.textContent = visible + ' dari ' + rows.length + ' akun';
         }
+
+        updateExportLink(input, role, penilai, stage);
+    }
+
+    // Link download Excel ikut filter yang sedang aktif.
+    function updateExportLink(input, role, penilai, stage) {
+        const link = document.getElementById('progress-export');
+
+        if (!link) {
+            return;
+        }
+
+        const params = new URLSearchParams();
+        params.set('tahun', link.dataset.tahun || '');
+
+        if (input.value.trim()) { params.set('q', input.value.trim()); }
+        if (role.value) { params.set('role', role.value); }
+        if (penilai.value) { params.set('penilai', penilai.value); }
+        if (stage.value) { params.set('posisi', stage.value); }
+
+        link.href = link.dataset.base + '?' + params.toString();
     }
 
     function resetProgressFilter() {

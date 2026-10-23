@@ -37,3 +37,13 @@ it('blocks non-HRD accounts from the progress page', function () {
         ->get(route('admin.progress'))
         ->assertForbidden();
 });
+
+it('lets HRD download the progress report as a formatted xlsx file', function () {
+    $hrd = User::factory()->create(['role' => 'hrd']);
+    User::factory()->create(['role' => 'pegawai', 'name' => 'Agus Excel']);
+
+    $response = $this->actingAs($hrd)->get(route('admin.progress.export'));
+
+    $response->assertOk();
+    expect($response->headers->get('content-disposition'))->toContain('progress-penilaian-')->toContain('.xlsx');
+});
