@@ -291,6 +291,16 @@
             <option value="pejabat">Pejabat</option>
         </select>
 
+        <select id="progress-penilai-filter" onchange="filterProgress()">
+            <option value="">Semua penilai</option>
+            @foreach($penilaiOptions as $penilai)
+                <option value="{{ $penilai['id'] }}">{{ $penilai['name'] }} ({{ $penilai['count'] }})</option>
+            @endforeach
+            @if($tanpaPenilaiCount > 0)
+                <option value="none">Tanpa penilai ({{ $tanpaPenilaiCount }})</option>
+            @endif
+        </select>
+
         <select id="progress-stage-filter" onchange="filterProgress()">
             <option value="">Semua posisi</option>
             @foreach($stageLabels as $key => $label)
@@ -305,7 +315,7 @@
     </div>
 
     <p class="pg-legend">
-        Titik 1–6 = {{ collect($stageLabels)->values()->map(fn ($l, $i) => ($i + 1) . ' ' . $l)->implode(' · ') }}.
+        Titik 1–{{ count($stageLabels) }} = {{ collect($stageLabels)->values()->map(fn ($l, $i) => ($i + 1) . ' ' . $l)->implode(' · ') }}.
         Hijau = selesai, kuning = sedang menunggu. Arahkan kursor ke titik untuk detail.
     </p>
 
@@ -325,6 +335,7 @@
                     <tr class="progress-row"
                         data-search="{{ strtolower($row['name'] . ' ' . $row['username'] . ' ' . $row['unit'] . ' ' . ($row['penilai'] ?? '')) }}"
                         data-role="{{ $row['role'] }}"
+                        data-penilai="{{ $row['penilai_id'] ?? 'none' }}"
                         data-stage="{{ $row['current_key'] }}">
 
                         <td class="pg-c-name">
@@ -386,10 +397,11 @@
         const input = document.getElementById('progress-search');
         const role = document.getElementById('progress-role-filter');
         const stage = document.getElementById('progress-stage-filter');
+        const penilai = document.getElementById('progress-penilai-filter');
         const count = document.getElementById('progress-filter-count');
         const noResults = document.getElementById('progress-no-results');
 
-        if (!input || !role || !stage) {
+        if (!input || !role || !stage || !penilai) {
             return;
         }
 
@@ -402,6 +414,7 @@
             const show =
                 (!query || (row.dataset.search || '').includes(query)) &&
                 (!role.value || row.dataset.role === role.value) &&
+                (!penilai.value || row.dataset.penilai === penilai.value) &&
                 (!stage.value || row.dataset.stage === stage.value);
 
             row.style.display = show ? '' : 'none';
@@ -424,9 +437,11 @@
         const input = document.getElementById('progress-search');
         const role = document.getElementById('progress-role-filter');
         const stage = document.getElementById('progress-stage-filter');
+        const penilai = document.getElementById('progress-penilai-filter');
 
         if (input) { input.value = ''; }
         if (role) { role.value = ''; }
+        if (penilai) { penilai.value = ''; }
         if (stage) { stage.value = ''; }
 
         filterProgress();

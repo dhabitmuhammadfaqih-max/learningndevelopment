@@ -138,7 +138,7 @@
                         {{-- Username --}}
                         <div>
                             <label for="username" class="block text-xs font-semibold text-[#525252] mb-1.5">
-                                Username
+                                Username atau NIK
                             </label>
                             <div class="flex items-center gap-3 border border-[#E5E5E5] rounded-xl px-4 py-3
                                         bg-[#FAFAFA] focus-within:bg-white focus-within:border-blue-600
@@ -154,7 +154,7 @@
                                     required
                                     autofocus
                                     autocomplete="username"
-                                    placeholder="nama_lengkap"
+                                    placeholder="username atau NIK"
                                     class="w-full bg-transparent border-0 text-[#171717] placeholder-[#A3A3A3] text-sm focus:outline-none focus:ring-0 focus:border-0 p-0"
                                 />
                             </div>

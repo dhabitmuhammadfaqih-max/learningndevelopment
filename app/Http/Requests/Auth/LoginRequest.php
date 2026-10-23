@@ -5,6 +5,7 @@ namespace App\Http\Requests\Auth;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -42,7 +43,27 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('username', 'password'), $this->boolean('remember'))) {
+        $remember = $this->boolean('remember');
+
+        // 1) Login seperti biasa pakai username. Username selalu didahulukan
+        //    supaya akun lama tidak terpengaruh.
+        $loggedIn = Auth::attempt($this->only('username', 'password'), $remember);
+
+        // 2) Kalau gagal, isian dianggap NIK. NIK unik per akun, jadi dua
+        //    orang bernama sama tetap login ke akun masing-masing.
+        if (! $loggedIn) {
+            $nik = trim((string) $this->input('username'));
+            $user = $nik !== '' ? User::where('nik', $nik)->first() : null;
+
+            if ($user) {
+                $loggedIn = Auth::attempt([
+                    'username' => $user->username,
+                    'password' => $this->input('password'),
+                ], $remember);
+            }
+        }
+
+        if (! $loggedIn) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

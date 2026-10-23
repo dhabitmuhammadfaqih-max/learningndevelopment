@@ -589,8 +589,10 @@ class HrdController extends Controller
      *  2. korelasi    - Penilai/Atasan sudah menunjuk korelasi (KorelasiAssignment)
      *  3. tanggapan   - korelasi sudah memberi tanggapan (Feedback)
      *  4. dinilai     - Penilai sudah menilai (Evaluation / OfficialEvaluation)
-     *  5. ttd_pegawai - pegawai/pejabat sudah tanda tangan
-     *  6. ttd_hrd     - HRD sudah tanda tangan
+     *  5. atasan      - Atasan Penilai sudah menanggapi & tanda tangan
+     *                   (SupervisorFeedback / OfficialSupervisorFeedback)
+     *  6. ttd_pegawai - pegawai/pejabat sudah tanda tangan
+     *  7. ttd_hrd     - HRD sudah tanda tangan
      *
      * Catatan: korelasi_assignments & feedbacks tidak punya kolom tahun
      * (lihat KorelasiAssignment & Feedback), jadi tahap 1-2 tidak ikut
@@ -605,6 +607,14 @@ class HrdController extends Controller
             ->orderBy('name')
             ->with(['supervisor', 'atasanPejabat'])
             ->withCount(['feedbacksReceived', 'korelasiPemberi'])
+            // Dipakai tahap "Tanggapan & TTD Atasan Penilai" - syaratnya sama
+            // dengan hasAtasanEvaluation di index().
+            ->withCount(['evaluations as evaluations_count' => function ($query) use ($tahun) {
+                $query->tahunAktif($tahun);
+            }])
+            ->withCount(['supervisorFeedbacks as supervisor_feedbacks_count' => function ($query) use ($tahun) {
+                $query->tahunAktif($tahun);
+            }])
             ->withCount([
                 'evaluations as primary_evaluation_count' => function ($query) use ($tahun) {
                     $query->whereColumn('official_id', 'users.supervisor_id')->tahunAktif($tahun);
@@ -626,6 +636,9 @@ class HrdController extends Controller
             ->orderBy('name')
             ->with(['supervisor', 'atasanPenilaiPejabat'])
             ->withCount(['feedbacksReceived', 'korelasiPemberi'])
+            ->withCount(['officialSupervisorFeedbacks as official_supervisor_feedbacks_count' => function ($query) use ($tahun) {
+                $query->tahunAktif($tahun);
+            }])
             ->withCount([
                 'officialEvaluations as official_evaluation_count' => function ($query) use ($tahun) {
                     $query->whereColumn('supervisor_id', 'users.supervisor_id')->tahunAktif($tahun);
@@ -653,6 +666,7 @@ class HrdController extends Controller
             'korelasi'    => 'Korelasi Ditunjuk',
             'tanggapan'   => 'Tanggapan Korelasi',
             'dinilai'     => 'Dinilai Penilai',
+            'atasan'      => 'TTD Atasan Penilai',
             'ttd_pegawai' => 'TTD Pegawai/Pejabat',
             'ttd_hrd'     => 'TTD HRD',
         ];
@@ -669,11 +683,27 @@ class HrdController extends Controller
 
         $completeCount = $rows->where('complete', true)->count();
 
+        // Opsi filter Penilai: tiap penilai + jumlah orang yang dinilainya.
+        $penilaiOptions = $rows
+            ->filter(fn ($row) => $row['penilai_id'] && $row['penilai'])
+            ->unique('penilai_id')
+            ->sortBy('penilai', SORT_NATURAL | SORT_FLAG_CASE)
+            ->map(fn ($row) => [
+                'id'    => $row['penilai_id'],
+                'name'  => $row['penilai'],
+                'count' => $rows->where('penilai_id', $row['penilai_id'])->count(),
+            ])
+            ->values();
+
+        $tanpaPenilaiCount = $rows->filter(fn ($row) => ! $row['penilai_id'])->count();
+
         return view('admin.progress', compact(
             'rows',
             'stageLabels',
             'stageSummary',
             'completeCount',
+            'penilaiOptions',
+            'tanpaPenilaiCount',
             'tahun',
             'availableTahun'
         ));
@@ -690,15 +720,24 @@ class HrdController extends Controller
             $evaluationCount = (int) $user->official_evaluation_count;
             $employeeSignedCount = (int) $user->official_evaluation_employee_signed_count;
             $hrdSignedCount = (int) $user->official_evaluation_hrd_signed_count;
-            $penilaiManual = $user->tanggapanPenilaiPejabatManual();
-            $bypassSign = $penilaiManual;
+            $penilaiManual = $user->penilaianUtamaManual();
+            // Atasan Penilai pejabat juga bisa manual (lihat
+            // User::tanggapanPenilaiPejabatManual()).
+            $atasanManual = $user->tanggapanPenilaiPejabatManual();
+            $atasanDone = (int) $user->official_supervisor_feedbacks_count > 0;
+            $bypassSign = $atasanManual;
         } else {
             $min = $user->is_spg ? 0 : User::MIN_TANGGAPAN_KORELASI;
             $evaluationCount = (int) $user->primary_evaluation_count;
             $employeeSignedCount = (int) $user->primary_evaluation_employee_signed_count;
             $hrdSignedCount = (int) $user->primary_evaluation_hrd_signed_count;
             $penilaiManual = $user->penilaianUtamaManual();
-            $bypassSign = $penilaiManual || $user->tanggapanAtasanManual();
+            $atasanManual = $user->tanggapanAtasanManual();
+            // Sama dengan hasAtasanEvaluation di index(): ada Evaluation dari
+            // orang selain Penilai utama, atau SupervisorFeedback.
+            $atasanDone = ((int) $user->evaluations_count > $evaluationCount)
+                || (int) $user->supervisor_feedbacks_count > 0;
+            $bypassSign = $penilaiManual || $atasanManual;
         }
 
         $assigned = (int) $user->korelasi_pemberi_count;
@@ -741,7 +780,20 @@ class HrdController extends Controller
             'detail' => $dinilaiDetail,
         ];
 
-        // 5. Tanda tangan pegawai/pejabat (dilewati kalau penilaian manual,
+        // 5. Tanggapan & tanda tangan Atasan Penilai
+        if ($atasanDone) {
+            $atasanDetail = 'Sudah menanggapi';
+        } elseif ($atasanManual) {
+            $atasanDetail = 'Manual';
+        } else {
+            $atasanDetail = 'Belum menanggapi';
+        }
+        $stages['atasan'] = [
+            'done'   => $atasanDone || $atasanManual,
+            'detail' => $atasanDetail,
+        ];
+
+        // 6. Tanda tangan pegawai/pejabat (dilewati kalau penilaian manual,
         // sama seperti syarat "siap tanda tangan HRD" di index()).
         if ($employeeSignedCount > 0) {
             $ttdDetail = 'Sudah TTD';
@@ -755,7 +807,7 @@ class HrdController extends Controller
             'detail' => $ttdDetail,
         ];
 
-        // 6. Tanda tangan HRD
+        // 7. Tanda tangan HRD
         $stages['ttd_hrd'] = [
             'done'   => $hrdSignedCount > 0,
             'detail' => $hrdSignedCount > 0 ? 'Sudah TTD HRD' : 'Belum TTD HRD',
@@ -766,6 +818,7 @@ class HrdController extends Controller
             'korelasi'    => 'Korelasi Ditunjuk',
             'tanggapan'   => 'Tanggapan Korelasi',
             'dinilai'     => 'Dinilai Penilai',
+            'atasan'      => 'TTD Atasan Penilai',
             'ttd_pegawai' => "TTD {$roleLabel}",
             'ttd_hrd'     => 'TTD HRD',
         ];
@@ -791,6 +844,7 @@ class HrdController extends Controller
             'is_spg'      => (bool) ($user->is_spg ?? false),
             'unit'        => $user->unit_kerja ?: 'Tanpa Unit',
             'penilai'     => $user->supervisor?->name,
+            'penilai_id'  => $user->supervisor_id ? (int) $user->supervisor_id : null,
             'stages'      => $stages,
             'done_count'  => $doneCount,
             'total'       => $total,
