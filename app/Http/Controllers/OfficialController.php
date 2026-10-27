@@ -1478,8 +1478,20 @@ class OfficialController extends Controller
         return $this->renderKorelasiPage(
             $employee,
             'pegawai',
-            route('official.employee.korelasi.update', $employee->id)
+            route('official.employee.korelasi.update', $employee->id),
+            route('official.employee.korelasi.reset', $employee->id)
         );
+    }
+
+    /**
+     * Reset korelasi pegawai $id ke 0 - lihat
+     * Concerns\ManagesKorelasi::performKorelasiReset().
+     */
+    public function resetKorelasi(Request $request, $id)
+    {
+        $employee = $this->penilaiOfEmployee($id);
+
+        return $this->performKorelasiReset($request, $employee, 'pegawai', route('official.employee.korelasi', $employee->id));
     }
 
     /**

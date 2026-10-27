@@ -33,7 +33,8 @@
                 @foreach ($notifications as $notification)
                     <form method="POST"
                           action="{{ route('notifications.read', $notification) }}"
-                          @if($notification->url) onsubmit="setTimeout(() => window.location.href = @js($notification->url), 50)" @endif
+                          data-url="{{ $notification->url }}"
+                          onsubmit="return openNotification(event, this)"
                           class="block">
                         @csrf
                         <button type="submit" class="w-full text-left px-5 py-4 flex gap-3 items-start hover:bg-slate-50 transition
@@ -56,5 +57,33 @@
             </div>
         @endif
     </div>
+
+<script>
+    // Tandai dibaca lewat fetch, LALU pindah ke tujuan notifikasi. Sebelumnya
+    // form dikirim langsung ke endpoint JSON sehingga notifikasi tanpa tujuan
+    // (atau koneksi lambat) berakhir di halaman teks "Ditandai sudah dibaca."
+    function openNotification(event, form) {
+        event.preventDefault();
+
+        const url = form.dataset.url;
+        const token = form.querySelector('input[name=_token]').value;
+
+        fetch(form.action, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+            credentials: 'same-origin',
+        }).catch(function () {
+            // Gagal menandai dibaca tidak boleh menghalangi pengguna membuka tujuan.
+        }).finally(function () {
+            if (url) {
+                window.location.href = url;
+            } else {
+                window.location.reload();
+            }
+        });
+
+        return false;
+    }
+</script>
 
 </x-dashboard-layout>

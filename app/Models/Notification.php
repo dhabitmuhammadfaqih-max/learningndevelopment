@@ -34,6 +34,34 @@ class Notification extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Tujuan klik notifikasi, SELALU sebagai path relatif ("/pejabat/dashboard").
+     *
+     * Notifikasi lama disimpan sebagai URL absolut yang dibangun dari APP_URL
+     * (mis. job antrean). Kalau APP_URL di server tidak sama dengan domain
+     * yang dipakai pengguna (misalnya masih "http://localhost"), klik
+     * notifikasi membuka alamat yang salah. Dengan path relatif, link selalu
+     * dibuka di domain yang sedang dipakai pengguna.
+     */
+    public function getUrlAttribute($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $parts = parse_url($value);
+
+        if ($parts === false) {
+            return null;
+        }
+
+        $path = ($parts['path'] ?? '/') ?: '/';
+
+        return $path
+            . (isset($parts['query']) ? '?' . $parts['query'] : '')
+            . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
+    }
+
     public function scopeUnread(Builder $query): Builder
     {
         return $query->whereNull('read_at');

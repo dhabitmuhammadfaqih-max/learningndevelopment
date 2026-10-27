@@ -545,8 +545,20 @@ class SupervisorController extends Controller
         return $this->renderKorelasiPage(
             $pejabat,
             'pejabat',
-            route('supervisor.official.korelasi.update', $pejabat->id)
+            route('supervisor.official.korelasi.update', $pejabat->id),
+            route('supervisor.official.korelasi.reset', $pejabat->id)
         );
+    }
+
+    /**
+     * Reset korelasi pejabat $id ke 0 - lihat
+     * Concerns\ManagesKorelasi::performKorelasiReset().
+     */
+    public function resetKorelasi(Request $request, $id)
+    {
+        $pejabat = $this->atasanOfPejabat($id);
+
+        return $this->performKorelasiReset($request, $pejabat, 'pejabat', route('supervisor.official.korelasi', $pejabat->id));
     }
 
     public function updateKorelasi(Request $request, $id)

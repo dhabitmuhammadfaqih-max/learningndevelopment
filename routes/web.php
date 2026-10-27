@@ -306,6 +306,9 @@ Route::middleware('auth')->group(function () {
                 ->name('employee.korelasi');
             Route::put('/pegawai/{id}/korelasi', [OfficialController::class, 'updateKorelasi'])
                 ->name('employee.korelasi.update');
+            // Reset korelasi pegawai ke 0 (kartu "Reset" di halaman Atur Korelasi).
+            Route::delete('/pegawai/{id}/korelasi', [OfficialController::class, 'resetKorelasi'])
+                ->name('employee.korelasi.reset');
         });
 
     // Catatan: role 'pegawai' ditambahkan ke middleware grup 'official.*'
@@ -401,6 +404,8 @@ Route::middleware('auth')->group(function () {
                 ->name('official.korelasi');
             Route::put('/pejabat/{id}/korelasi', [SupervisorController::class, 'updateKorelasi'])
                 ->name('official.korelasi.update');
+            Route::delete('/pejabat/{id}/korelasi', [SupervisorController::class, 'resetKorelasi'])
+                ->name('official.korelasi.reset');
         });
 
 

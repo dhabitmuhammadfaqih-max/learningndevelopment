@@ -225,4 +225,81 @@
         </div>
     </form>
 
+    {{-- ===== Reset korelasi ke 0 =====
+         Form TERPISAH dari form simpan di atas (HTML tidak boleh bersarang).
+         Style inline supaya tidak butuh rebuild Tailwind. --}}
+    @if ($resetAction)
+        <style>
+            .kr-reset { margin-top: 24px; background: #fff; border: 1px solid #fecaca; border-radius: 16px; padding: 18px 22px; }
+            .kr-reset summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #b91c1c; list-style: none; }
+            .kr-reset summary::-webkit-details-marker { display: none; }
+            .kr-reset p { font-size: 13px; color: #64748b; margin: 8px 0 0; line-height: 1.5; }
+            .kr-reset .kr-counts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+            .kr-reset .kr-chip { background: #f1f5f9; color: #475569; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+            .kr-reset label.kr-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 13px; color: #7f1d1d;
+                background: #fef2f2; border-radius: 12px; padding: 10px 12px; }
+            .kr-reset label.kr-check.is-disabled { opacity: .55; }
+            .kr-reset button { margin-top: 14px; border: 0; background: #dc2626; color: #fff; font-weight: 700; font-size: 13px;
+                padding: 9px 18px; border-radius: 11px; cursor: pointer; }
+            .kr-reset button:hover { background: #b91c1c; }
+            .kr-reset button:disabled { opacity: .45; cursor: not-allowed; }
+        </style>
+
+        <details class="kr-reset" @if ($errors->has('reset')) open @endif>
+            <summary>Reset korelasi {{ $employee->name }} ke 0</summary>
+
+            <p>
+                Mencabut penunjukan korelasi sekaligus (tanpa mencentang satu per satu). Setelah direset,
+                {{ $employee->name }} belum bisa dinilai sampai kamu menunjuk korelasi lagi.
+            </p>
+
+            <div class="kr-counts">
+                <span class="kr-chip">{{ $assignedCount }} korelasi ditunjuk</span>
+                <span class="kr-chip">{{ $tanggapanCount }} sudah memberi tanggapan</span>
+            </div>
+
+            @error('reset')
+                <p style="color:#b91c1c; font-weight:600;">{{ $message }}</p>
+            @enderror
+
+            <form method="POST" action="{{ $resetAction }}" onsubmit="return konfirmasiResetKorelasi(this)">
+                @csrf
+                @method('DELETE')
+
+                @if ($tanggapanCount > 0)
+                    <label class="kr-check {{ $sudahDinilai ? 'is-disabled' : '' }}">
+                        <input type="checkbox" name="hapus_tanggapan" value="1" {{ $sudahDinilai ? 'disabled' : '' }}>
+                        <span>
+                            <b>Hapus juga {{ $tanggapanCount }} tanggapan yang sudah masuk.</b>
+                            Tanggapan itu hilang permanen dan tidak bisa dikembalikan.
+                            @if ($sudahDinilai)
+                                <br>Tidak tersedia karena {{ $employee->name }} sudah memiliki penilaian.
+                            @endif
+                        </span>
+                    </label>
+                    @unless ($sudahDinilai)
+                        <p style="margin-top:6px;">
+                            Tanpa centang ini, hanya korelasi yang <b>belum</b> menanggapi yang dicabut; yang sudah menanggapi tetap tersisa.
+                        </p>
+                    @endunless
+                @endif
+
+                <button type="submit" {{ ($assignedCount === 0 && $tanggapanCount === 0) ? 'disabled' : '' }}>
+                    {{ ($assignedCount === 0 && $tanggapanCount === 0) ? 'Korelasi sudah 0' : 'Reset ke 0' }}
+                </button>
+            </form>
+        </details>
+
+        <script>
+            function konfirmasiResetKorelasi(form) {
+                const cb = form.querySelector('input[name=hapus_tanggapan]');
+                const hapus = cb && cb.checked && !cb.disabled;
+
+                return confirm(hapus
+                    ? 'Hapus SEMUA korelasi beserta {{ $tanggapanCount }} tanggapan yang sudah masuk? Tidak bisa dikembalikan.'
+                    : 'Cabut semua korelasi {{ $employee->name }} yang belum memberi tanggapan?');
+            }
+        </script>
+    @endif
+
 </x-dashboard-layout>
