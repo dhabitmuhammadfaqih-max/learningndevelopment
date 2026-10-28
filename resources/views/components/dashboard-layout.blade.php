@@ -68,6 +68,11 @@
             'label' => 'Audit Log',
             'icon'  => 'shield',
         ] : null,
+        [
+            'route' => 'account.password.edit',
+            'label' => 'Ganti Password',
+            'icon'  => 'key',
+        ],
     ])->filter()->values();
 
     // Badge notifikasi "bisa ditanggapi/dinilai" per menu - lihat

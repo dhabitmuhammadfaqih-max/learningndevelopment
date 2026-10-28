@@ -120,6 +120,18 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
+    | GANTI PASSWORD (semua role yang login)
+    |--------------------------------------------------------------------------
+    | Password awal pegawai = NIK. Lihat AccountPasswordController.
+    */
+    Route::get('/akun/password', [\App\Http\Controllers\AccountPasswordController::class, 'edit'])
+        ->name('account.password.edit');
+    Route::put('/akun/password', [\App\Http\Controllers\AccountPasswordController::class, 'update'])
+        ->middleware('throttle:6,1')
+        ->name('account.password.update');
+
+    /*
+    |--------------------------------------------------------------------------
     | PEGAWAI
     |--------------------------------------------------------------------------
     */
