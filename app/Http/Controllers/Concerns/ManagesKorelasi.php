@@ -217,6 +217,37 @@ trait ManagesKorelasi
         );
     }
 
+    /**
+     * Gabungan korelasi yang DITUNJUK ($employee) dan korelasi yang SUDAH
+     * menanggapi (jaga-jaga ada tanggapan lama tanpa baris penunjukan),
+     * masing-masing dengan status tanggapannya.
+     *
+     * Urutan: yang belum menanggapi di atas (itu yang perlu diingatkan),
+     * lalu yang sudah, masing-masing urut nama.
+     */
+    protected function korelasiStatusList(User $employee, $peerFeedbacks)
+    {
+        $assigned = KorelasiAssignment::where('target_id', $employee->id)->get()->keyBy('reviewer_id');
+        $responded = $peerFeedbacks->keyBy('reviewer_id');
+
+        $reviewerIds = $assigned->keys()->merge($responded->keys())->unique()->values();
+
+        $reviewers = User::whereIn('id', $reviewerIds)
+            ->get(['id', 'name', 'role', 'unit_kerja', 'jabatan'])
+            ->keyBy('id');
+
+        return $reviewerIds
+            ->filter(fn ($id) => $reviewers->has($id))
+            ->map(fn ($id) => [
+                'reviewer'     => $reviewers[$id],
+                'sudah'        => $responded->has($id),
+                'tanggapan_at' => $responded->get($id)?->created_at,
+                'ditunjuk_at'  => $assigned->get($id)?->created_at,
+            ])
+            ->sortBy(fn ($row) => [$row['sudah'] ? 1 : 0, mb_strtolower($row['reviewer']->name)])
+            ->values();
+    }
+
     /** Sudah punya penilaian apa pun? (dasar untuk melindungi tanggapan saat reset). */
     protected function korelasiSudahDinilai(User $subject, string $targetRole): bool
     {

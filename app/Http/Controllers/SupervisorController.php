@@ -59,11 +59,21 @@ class SupervisorController extends Controller
         // User::siapDinilaiPenilaiPejabat().
         $readyToEvaluate = $pejabat->siapDinilaiPenilaiPejabat();
 
+        // Daftar korelasi + status tanggapannya, supaya atasan bisa melihat
+        // SIAPA yang belum menanggapi dan mengingatkannya - bahkan sebelum
+        // syarat minimal terpenuhi. Yang dikunci tetap form penilaiannya
+        // ($readyToEvaluate di view + siapDinilaiPenilaiPejabat() di
+        // evaluateOfficial()).
+        $korelasiStatus = $this->korelasiStatusList($pejabat, $peerFeedbacks);
+        $minKorelasi = User::MIN_TANGGAPAN_KORELASI_PEJABAT;
+
         return view('supervisor.evaluate_official', compact(
             'pejabat',
             'myEvaluation',
             'peerFeedbacks',
-            'readyToEvaluate'
+            'readyToEvaluate',
+            'korelasiStatus',
+            'minKorelasi'
         ));
     }
 

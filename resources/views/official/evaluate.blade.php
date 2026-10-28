@@ -100,6 +100,15 @@
             </div>
         </div>
 
+        @include('partials.korelasi-status', [
+            'subject'        => $employee,
+            'korelasiStatus' => $korelasiStatus,
+            'minKorelasi'    => $minKorelasi,
+            'aturUrl'        => $employee->supervisor_id === auth()->id()
+                                    ? route('official.employee.korelasi', $employee->id)
+                                    : null,
+        ])
+
         {{-- Tanggapan Korelasi --}}
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7">
             <h3 class="text-lg font-bold text-slate-800 mb-5">Tanggapan Korelasi</h3>

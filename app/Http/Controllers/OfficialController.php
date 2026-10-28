@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Evaluation;
 use App\Models\Feedback;
+use App\Models\KorelasiAssignment;
 use App\Models\OfficialEvaluation;
 use App\Models\SupervisorFeedback;
 use App\Models\OfficialSupervisorFeedback;
@@ -473,13 +474,23 @@ class OfficialController extends Controller
         // terpenuhi - lihat juga evaluate() yang menjaga di sisi server.
         $readyToEvaluate = $employee->siapDinilaiPenilai();
 
+        // Daftar korelasi + status tanggapannya, supaya penilai bisa melihat
+        // SIAPA yang belum menanggapi dan mengingatkannya - bahkan sebelum
+        // syarat minimal terpenuhi. Halaman ini memang bisa dibuka kapan
+        // saja; yang dikunci tetap form penilaiannya ($readyToEvaluate di
+        // view + siapDinilaiPenilai() di evaluate()).
+        $korelasiStatus = $this->korelasiStatusList($employee, $peerFeedbacks);
+        $minKorelasi = $employee->is_spg ? 0 : User::MIN_TANGGAPAN_KORELASI;
+
         return view('official.evaluate', compact(
             'employee',
             'peerFeedbacks',
             'otherEvaluations',
             'myEvaluation',
             'evaluationLocked',
-            'readyToEvaluate'
+            'readyToEvaluate',
+            'korelasiStatus',
+            'minKorelasi'
         ));
     }
 

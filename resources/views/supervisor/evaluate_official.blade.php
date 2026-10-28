@@ -105,6 +105,13 @@
             </div>
         </div>
 
+        @include('partials.korelasi-status', [
+            'subject'        => $pejabat,
+            'korelasiStatus' => $korelasiStatus,
+            'minKorelasi'    => $minKorelasi,
+            'aturUrl'        => route('supervisor.official.korelasi', $pejabat->id),
+        ])
+
         {{-- Tanggapan Korelasi --}}
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7">
             <div class="flex items-center justify-between mb-5">

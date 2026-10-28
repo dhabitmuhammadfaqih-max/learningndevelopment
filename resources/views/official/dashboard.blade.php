@@ -278,11 +278,14 @@
                                             Lihat Penilaian
                                         </a>
                                     @elseif (! $pejabatAlreadyEvaluated && ! $pejabatReadyToEvaluate)
-                                        <button type="button" disabled
-                                                title="Menunggu minimal {{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT }} tanggapan korelasi (dari pegawai/pejabat) dan data kehadiran dari HRD"
-                                                class="text-center rounded-xl bg-slate-100 text-slate-400 text-sm font-semibold px-4 py-2.5 cursor-not-allowed">
-                                            Belum Bisa Dinilai
-                                        </button>
+                                        {{-- Belum boleh MENILAI, tapi atasan boleh membuka halamannya untuk
+                                             melihat status korelasi. Form penilaian di sana tetap terkunci. --}}
+                                        <a href="{{ route('supervisor.official', $pejabat->id) }}"
+                                           title="Belum bisa dinilai: menunggu minimal {{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT }} tanggapan korelasi (dari pegawai/pejabat) dan data kehadiran dari HRD. Klik untuk melihat status korelasi."
+                                           class="text-center rounded-xl border border-slate-200 text-slate-500 text-sm font-semibold px-4 py-2.5 hover:bg-slate-50 transition">
+                                            Lihat Korelasi
+                                            <span class="block text-[10px] font-medium text-slate-400">Belum bisa dinilai</span>
+                                        </a>
                                     @else
                                         <a href="{{ route('supervisor.official', $pejabat->id) }}"
                                            class="text-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2.5 transition">
@@ -429,11 +432,16 @@
                                             Edit Penilaian
                                         </button>
                                     @elseif (! $readyToEvaluate)
-                                        <button type="button" disabled
-                                                title="Menunggu tanggapan korelasi dan/atau kehadiran dari HRD"
-                                                class="text-center rounded-xl bg-slate-100 text-slate-400 text-sm font-semibold px-4 py-2.5 cursor-not-allowed">
-                                            Belum Bisa Dinilai
-                                        </button>
+                                        {{-- Belum boleh MENILAI (menunggu tanggapan korelasi dan/atau
+                                             kehadiran dari HRD), tapi penilai boleh membuka halamannya
+                                             untuk melihat status korelasi & siapa yang belum menanggapi.
+                                             Form penilaian di halaman itu tetap terkunci. --}}
+                                        <a href="{{ route('official.employee', $employee->id) }}"
+                                           title="Belum bisa dinilai: menunggu tanggapan korelasi dan/atau kehadiran dari HRD. Klik untuk melihat status korelasi."
+                                           class="text-center rounded-xl border border-slate-200 text-slate-500 text-sm font-semibold px-4 py-2.5 hover:bg-slate-50 transition">
+                                            Lihat Korelasi
+                                            <span class="block text-[10px] font-medium text-slate-400">Belum bisa dinilai</span>
+                                        </a>
                                     @else
                                         <a href="{{ route('official.employee', $employee->id) }}"
                                            class="text-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2.5 transition">
