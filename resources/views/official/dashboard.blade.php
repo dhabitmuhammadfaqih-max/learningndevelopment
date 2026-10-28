@@ -9,7 +9,10 @@
         $sudahDinilai = $employees->filter(fn ($e) => $e->evaluations->isNotEmpty())->count();
         $siapDinilai = $employees->filter(fn ($e) => $e->evaluations->isEmpty() && $e->siapDinilaiPenilai())->count();
         $belumSiap = $totalPegawai - $sudahDinilai - $siapDinilai;
-        $tanggapanDiterima = $employees->sum('feedbacks_received_count');
+        // Total tanggapan korelasi yang DITERIMA pegawai binaan + pejabat binaan
+        // (feedbacks_received_count di-withCount di OfficialController::index()).
+        $tanggapanDiterima = $employees->sum('feedbacks_received_count')
+            + $pejabatBinaan->sum('feedbacks_received_count');
 
         $palettes = [
             'bg-blue-500', 'bg-indigo-500', 'bg-rose-500', 'bg-amber-500',
