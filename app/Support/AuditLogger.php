@@ -189,6 +189,25 @@ class AuditLogger
         $data['actor_name'] = $actor?->name ?? 'Sistem';
         $data['actor_role'] = $actor?->role ?? null;
 
+        // Saat HRD sedang "masuk sebagai" akun lain, pelaku yang terbaca
+        // adalah akun yang dimasuki. Tandai supaya jelas siapa sebenarnya
+        // pelakunya (lihat ImpersonationController). Hanya untuk pelaku
+        // otomatis - catatan dengan 'actor' eksplisit sudah menyebut HRD-nya.
+        if (! $hasExplicitActor && app()->bound('request') && request()->hasSession()) {
+            $impersonatorId = request()->session()->get('impersonator_id');
+
+            if ($impersonatorId) {
+                $impersonatorName = User::whereKey($impersonatorId)->value('name') ?? ('#' . $impersonatorId);
+
+                $data['meta'] = array_merge((array) ($data['meta'] ?? []), [
+                    'impersonator_id'   => $impersonatorId,
+                    'impersonator_name' => $impersonatorName,
+                ]);
+                $data['description'] = ($data['description'] ?? '')
+                    . ' [oleh HRD ' . $impersonatorName . ', sedang masuk sebagai akun ini]';
+            }
+        }
+
         // Perintah artisan/queue/seeder tidak punya request HTTP - jangan
         // catat IP/URL palsu dari request kosong. (Saat unit test, request
         // HTTP simulasi tetap dianggap request.)

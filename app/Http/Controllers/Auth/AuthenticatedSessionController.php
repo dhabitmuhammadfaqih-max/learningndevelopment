@@ -7,6 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
@@ -29,6 +30,17 @@ class AuthenticatedSessionController extends Controller
     $request->session()->regenerate();
 
     $user = Auth::user();
+
+    // Pegawai/pejabat yang passwordnya masih NIK (password awal) wajib menggantinya
+    // dulu sebelum memakai aplikasi - ditegakkan oleh ForcePasswordChange.
+    if (in_array($user->role, ['pegawai', 'pejabat'], true)
+        && filled($user->nik)
+        && Hash::check((string) $user->nik, $user->password)) {
+        $request->session()->put('must_change_password', true);
+        $request->session()->put('password_checked_for', $user->id);
+
+        return redirect()->route('account.password.edit');
+    }
 
     if ($user->role === 'hrd') {
         return redirect()->route('admin.dashboard');

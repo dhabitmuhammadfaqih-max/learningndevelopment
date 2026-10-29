@@ -21,6 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // device - lihat catatan lengkap di PreventPwaPageCaching.php.
         $middleware->web(append: [
             \App\Http\Middleware\PreventPwaPageCaching::class,
+            // Mode lihat-saja saat HRD "masuk sebagai" akun lain.
+            \App\Http\Middleware\BlockWhileImpersonating::class,
+            // Pegawai dengan password awal (NIK) dipaksa ganti password dulu.
+            \App\Http\Middleware\ForcePasswordChange::class,
         ]);
 
         // Percayai header X-Forwarded-* dari SEMUA proxy di depan aplikasi

@@ -2218,6 +2218,62 @@ class HrdController extends Controller
         return back()->with('success', 'Akun berhasil diperbarui.');
     }
 
+    /**
+     * Reset password akun ke password awal (= NIK), sama seperti saat akun
+     * dibuat/diimpor, jadi orangnya bisa login lagi dengan NIK.
+     *
+     * - Semua perangkat akun itu otomatis keluar: remember_token diganti dan
+     *   baris sesinya dihapus (SESSION_DRIVER=database). Sesi HRD yang
+     *   sedang dipakai tidak ikut dihapus kalau ia mereset akunnya sendiri.
+     * - Dicatat satu baris di Audit Log (nilai password tidak pernah dicatat).
+     * - Kalau NIK kosong, ditolak: tidak ada password awal yang bisa dipakai.
+     */
+    public function resetPassword(Request $request, $id)
+    {
+        $account = User::findOrFail($id);
+
+        if (blank($account->nik)) {
+            return back()->with(
+                'error',
+                'NIK ' . $account->name . ' kosong, jadi password tidak bisa direset ke NIK. Isi NIK-nya lewat Edit dulu.'
+            );
+        }
+
+        // Audit otomatis dimatikan: perubahan kolom password sudah diwakili
+        // satu catatan manual di bawah (yang menyebut siapa HRD-nya).
+        AuditLogger::withoutAuditing(function () use ($account) {
+            $account->forceFill([
+                'password'       => bcrypt($account->nik),
+                'remember_token' => Str::random(60),
+            ])->save();
+        });
+
+        if (config('session.driver') === 'database') {
+            try {
+                \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $account->id)
+                    ->when(
+                        $account->id === $request->user()->id,
+                        fn ($query) => $query->where('id', '!=', $request->session()->getId())
+                    )
+                    ->delete();
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        AuditLogger::log(
+            AuditLog::EVENT_UPDATED,
+            'HRD ' . $request->user()->name . ' mereset password akun ' . $account->name . ' ke NIK',
+            ['subject' => $account, 'meta' => ['aksi' => 'reset_password']]
+        );
+
+        return back()->with(
+            'success',
+            'Password ' . $account->name . ' direset ke NIK-nya. Semua perangkatnya otomatis keluar, jadi ia perlu login lagi.'
+        );
+    }
+
     public function destroyAccount($id)
     {
         $account = User::findOrFail($id);

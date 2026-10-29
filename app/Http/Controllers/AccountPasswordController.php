@@ -43,9 +43,15 @@ class AccountPasswordController extends Controller
 
         $user->update(['password' => Hash::make($validated['password'])]);
 
+        $wajibGanti = $request->session()->pull('must_change_password', false);
+
         AuditLogger::log(AuditLog::EVENT_UPDATED, 'Mengganti password akun sendiri', [
             'subject' => $user,
         ]);
+
+        if ($wajibGanti) {
+            return redirect('/')->with('success', 'Password berhasil diganti. Selamat datang!');
+        }
 
         return redirect()->route('account.password.edit')
             ->with('success', 'Password berhasil diganti.');

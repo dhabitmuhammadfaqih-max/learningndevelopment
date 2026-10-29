@@ -109,6 +109,17 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
+    | KEMBALI DARI "MASUK SEBAGAI" (semua role yang login)
+    |--------------------------------------------------------------------------
+    | Sengaja di luar grup role:hrd - saat tombol ini diklik, yang sedang
+    | login adalah pegawai/pejabat yang dimasuki. Controller memeriksa sendiri
+    | bahwa sesi ini memang hasil "masuk sebagai" (404 kalau bukan).
+    */
+    Route::post('/masuk-sebagai/keluar', [\App\Http\Controllers\ImpersonationController::class, 'leave'])
+        ->name('impersonate.leave');
+
+    /*
+    |--------------------------------------------------------------------------
     | TANDA TANGAN AKUN (semua role yang login)
     |--------------------------------------------------------------------------
     | Disimpan sekali per akun, lalu dipakai ulang otomatis di semua alur
@@ -118,16 +129,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/akun/tanda-tangan', [\App\Http\Controllers\AccountSignatureController::class, 'store'])
         ->name('account-signature.store');
 
-    /*
-    |--------------------------------------------------------------------------
-    | GANTI PASSWORD (semua role yang login)
-    |--------------------------------------------------------------------------
-    | Password awal pegawai = NIK. Lihat AccountPasswordController.
-    */
     Route::get('/akun/password', [\App\Http\Controllers\AccountPasswordController::class, 'edit'])
         ->name('account.password.edit');
+        
     Route::put('/akun/password', [\App\Http\Controllers\AccountPasswordController::class, 'update'])
-        ->middleware('throttle:6,1')
         ->name('account.password.update');
 
     /*
@@ -520,6 +525,19 @@ Route::middleware('auth')->group(function () {
                 '/akun/{id}',
                 [HrdController::class, 'destroyAccount']
             )->name('account.destroy');
+
+            // Reset password akun ke NIK (tombol di Semua Akun).
+            Route::post(
+                '/akun/{id}/reset-password',
+                [HrdController::class, 'resetPassword']
+            )->whereNumber('id')->name('account.resetPassword');
+
+            // HRD "masuk sebagai" akun pegawai/pejabat (mode lihat saja) -
+            // lihat ImpersonationController.
+            Route::post(
+                '/akun/{id}/masuk-sebagai',
+                [\App\Http\Controllers\ImpersonationController::class, 'start']
+            )->whereNumber('id')->name('account.impersonate');
 
             Route::patch(
                 '/akun/{id}/status-kontrak',

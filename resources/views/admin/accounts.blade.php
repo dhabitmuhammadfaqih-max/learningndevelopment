@@ -265,6 +265,36 @@
                             Edit
                         </button>
 
+                        <form method="POST"
+                              action="{{ route('admin.account.resetPassword', $account->id) }}"
+                              style="display:inline;"
+                              onsubmit="return confirmDialog(event, 'Reset password {{ addslashes($account->name) }} ke NIK-nya? Semua perangkat akun ini akan otomatis keluar dan harus login lagi.');">
+                            @csrf
+
+                            <button type="submit"
+                                    class="btn-edit"
+                                    style="padding:6px 12px; font-size:12px;"
+                                    title="Kembalikan password ke NIK. HRD tidak pernah bisa melihat password asli siapa pun.">
+                                Reset Password
+                            </button>
+                        </form>
+
+                        @if(in_array($account->role, ['pejabat', 'pegawai']))
+                            <form method="POST"
+                                  action="{{ route('admin.account.impersonate', $account->id) }}"
+                                  style="display:inline;"
+                                  onsubmit="return confirmDialog(event, 'Masuk sebagai {{ addslashes($account->name) }}? Kamu akan melihat aplikasi seperti yang dilihat akun ini (mode lihat saja). Aksinya dicatat di Audit Log.');">
+                                @csrf
+
+                                <button type="submit"
+                                        class="btn-edit"
+                                        style="padding:6px 12px; font-size:12px;"
+                                        title="Buka aplikasi sebagai akun ini tanpa perlu tahu passwordnya (mode lihat saja).">
+                                    Masuk sebagai
+                                </button>
+                            </form>
+                        @endif
+
                         @if(in_array($account->role, ['pejabat', 'pegawai']))
                             <form method="POST"
                                   action="{{ route('admin.account.toggleStatusKontrak', $account->id) }}"

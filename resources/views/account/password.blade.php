@@ -2,6 +2,12 @@
 
     <div class="max-w-xl mx-auto">
 
+        @if (session('must_change_password'))
+            <div class="mb-6 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3">
+                Password akunmu masih password awal (NIK). Demi keamanan, silakan ganti password dulu sebelum melanjutkan.
+            </div>
+        @endif
+
         @if (session('success'))
             <div class="mb-6 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-700 text-sm px-4 py-3">
                 {{ session('success') }}

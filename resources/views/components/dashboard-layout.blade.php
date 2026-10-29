@@ -68,11 +68,6 @@
             'label' => 'Audit Log',
             'icon'  => 'shield',
         ] : null,
-        [
-            'route' => 'account.password.edit',
-            'label' => 'Ganti Password',
-            'icon'  => 'key',
-        ],
     ])->filter()->values();
 
     // Badge notifikasi "bisa ditanggapi/dinilai" per menu - lihat
@@ -203,6 +198,17 @@
                 </nav>
 
                 <div class="mt-10 pt-6 border-t border-slate-100">
+                    {{-- Ganti password akun sendiri. Disembunyikan saat HRD "masuk sebagai"
+                         (diblokir di BlockWhileImpersonating). --}}
+                    @unless (session('impersonator_id'))
+                        <a href="{{ route('account.password.edit') }}"
+                           class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition
+                                  {{ request()->routeIs('account.password.*') ? 'bg-blue-50 text-blue-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700' }}">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5"><circle cx="8" cy="15" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="m10.5 12.5 8-8M16 6l2 2M19 3l2 2"/></svg>
+                            Ganti Password
+                        </a>
+                    @endunless
+
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit"
@@ -219,6 +225,33 @@
         <div class="flex-1 min-w-0">
 
             <!-- Topbar -->
+            {{-- Banner "Masuk sebagai": tampil selama HRD memakai akun orang lain.
+                 Lihat ImpersonationController. Style inline supaya tidak butuh rebuild. --}}
+            @if (session('impersonator_id'))
+                <div style="position:sticky; top:0; z-index:60; background:#b45309; color:#fff; padding:10px 20px; font-size:13px;
+                            display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                    <span>
+                        <b>Mode HRD:</b> kamu sedang masuk sebagai <b>{{ auth()->user()->name }}</b> ({{ ucfirst(auth()->user()->role) }}).
+                        @if (config('impersonate.readonly', true))
+                            Mode lihat saja &mdash; aksi yang mengubah data dinonaktifkan.
+                        @else
+                            Perubahan data tercatat atas nama akun ini (ditandai "oleh HRD" di Audit Log).
+                        @endif
+                        @if (session('impersonate_blocked'))
+                            <span style="display:block; margin-top:4px; background:rgba(0,0,0,.2); padding:4px 10px; border-radius:8px;">
+                                {{ session('impersonate_blocked') }}
+                            </span>
+                        @endif
+                    </span>
+                    <form method="POST" action="{{ route('impersonate.leave') }}" style="margin:0;">
+                        @csrf
+                        <button type="submit" style="background:#fff; color:#92400e; font-weight:700; border:0; border-radius:10px; padding:7px 14px; cursor:pointer;">
+                            Kembali ke akun HRD
+                        </button>
+                    </form>
+                </div>
+            @endif
+
             <header class="relative z-30 bg-white/70 backdrop-blur border-b border-slate-100 px-5 sm:px-8 py-5 flex items-center justify-between gap-4">
                 <div>
                     <h1 class="text-xl sm:text-2xl font-extrabold text-slate-800">{{ $title }}</h1>
@@ -309,7 +342,7 @@
                         </div>
                     </div>
 
-                    @if (auth()->user()->hasSavedSignature())
+                    @if (auth()->user()->hasSavedSignature() && ! session('impersonator_id'))
                         {{-- Pakai dispatchEvent langsung (bukan Alpine @click="$dispatch(...)")
                              karena tombol ini tidak berada di dalam elemen ber-x-data manapun,
                              jadi magic $dispatch Alpine tidak tersedia di sini. --}}
@@ -340,9 +373,14 @@
         </div>
     </div>
 
-    @include('partials.signature-setup-modal')
+    {{-- Saat HRD "masuk sebagai" akun lain, modal tanda tangan dilewati:
+         tanda tangan hanya boleh diisi/diubah oleh pemilik akunnya sendiri
+         (lihat BlockWhileImpersonating & AccountSignature::copyFor). --}}
+    @unless (session('impersonator_id') || session('must_change_password'))
+        @include('partials.signature-setup-modal')
 
-    @include('partials.signature-edit-modal')
+        @include('partials.signature-edit-modal')
+    @endunless
 
     @include('partials.confirm-modal')
 

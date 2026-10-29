@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -32,6 +33,21 @@ class AccountSignature
      */
     public static function copyFor(User $user, string $prefix): ?string
     {
+        // Tanda tangan milik sebuah akun hanya boleh ditempelkan oleh
+        // pemiliknya sendiri. Saat HRD sedang "masuk sebagai" akun itu
+        // (lihat ImpersonationController), semua aksi yang membubuhkan
+        // tanda tangan - tanggapan, penilaian, persetujuan - ditolak, walau
+        // mode ubah data dinyalakan (IMPERSONATE_READONLY=false). Satu pintu
+        // ini mencakup semua controller yang memakai copyFor().
+        if (request()->hasSession() && request()->session()->has('impersonator_id')) {
+            throw new HttpResponseException(
+                redirect()->back()->with(
+                    'impersonate_blocked',
+                    'Tanda tangan hanya bisa dibubuhkan oleh pemilik akunnya. Aksi ini dibatalkan.'
+                )
+            );
+        }
+
         if (! $user->hasSavedSignature()) {
             return null;
         }
