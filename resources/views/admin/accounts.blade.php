@@ -283,13 +283,13 @@
                             <form method="POST"
                                   action="{{ route('admin.account.impersonate', $account->id) }}"
                                   style="display:inline;"
-                                  onsubmit="return confirmDialog(event, 'Masuk sebagai {{ addslashes($account->name) }}? Kamu akan melihat aplikasi seperti yang dilihat akun ini (mode lihat saja). Aksinya dicatat di Audit Log.');">
+                                  onsubmit="return confirmDialog(event, 'Masuk sebagai {{ addslashes($account->name) }}? Kamu akan melihat aplikasi seperti yang dilihat akun ini. Aksinya dicatat di Audit Log.');">
                                 @csrf
 
                                 <button type="submit"
                                         class="btn-edit"
                                         style="padding:6px 12px; font-size:12px;"
-                                        title="Buka aplikasi sebagai akun ini tanpa perlu tahu passwordnya (mode lihat saja).">
+                                        title="Buka aplikasi sebagai akun ini tanpa perlu tahu passwordnya.">
                                     Masuk sebagai
                                 </button>
                             </form>
