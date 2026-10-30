@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Models\Feedback;
 use App\Models\Evaluation;
 use App\Models\SupervisorFeedback;
+use App\Models\OfficialSupervisorFeedback;
+use App\Models\FcmNotificationLog;
 use App\Services\NotificationTriggerService;
 use App\Support\AccountSignature;
 use App\Http\Controllers\Concerns\HandlesChecklistEvidence;
@@ -111,7 +113,25 @@ class EmployeeController extends Controller
             ->orderBy('name')
             ->get();
 
+        // Tanggapan yang saya berikan dan sudah TERKUNCI untuk dihapus: Atasan
+        // Penilai orang yang ditanggapi sudah memberi tanggapannya (tahun aktif).
+        // Target pegawai -> SupervisorFeedback, target pejabat ->
+        // OfficialSupervisorFeedback. Lihat givenFeedbackTerkunci().
+        $targetIds = $myGivenFeedbacks->pluck('employee_id')->unique()->values();
+        $pegawaiTerkunci = SupervisorFeedback::tahunAktif()->whereIn('employee_id', $targetIds)->pluck('employee_id')->all();
+        $pejabatTerkunci = OfficialSupervisorFeedback::tahunAktif()->whereIn('official_id', $targetIds)->pluck('official_id')->all();
+
+        $lockedGivenFeedbackIds = $myGivenFeedbacks
+            ->filter(fn ($f) => $f->employee && (
+                $f->employee->role === 'pejabat'
+                    ? in_array($f->employee_id, $pejabatTerkunci)
+                    : in_array($f->employee_id, $pegawaiTerkunci)
+            ))
+            ->pluck('id')
+            ->all();
+
         return view('employee.dashboard', compact(
+            'lockedGivenFeedbackIds',
             'employees',
             'employeeUnits',
             'korelasiTargets',
@@ -248,6 +268,65 @@ class EmployeeController extends Controller
             'success',
             'Tanggapan berhasil dikirim.'
         );
+    }
+
+    /**
+     * Ubah isi tanggapan yang SAYA berikan ke rekan kerja. Boleh selama
+     * tanggapan itu milik akun ini; tanda tangan & penunjukan tidak berubah.
+     */
+    public function updateGivenFeedback(Request $request, Feedback $feedback)
+    {
+        abort_unless((int) $feedback->reviewer_id === (int) Auth::id(), 403);
+
+        $validated = $request->validate([
+            'feedback' => 'required|string|min:10',
+        ]);
+
+        $feedback->update(['feedback' => $validated['feedback']]);
+
+        return redirect(route('employee.dashboard') . '#tanggapan-saya-berikan')
+            ->with('success', 'Tanggapan berhasil diubah.');
+    }
+
+    /**
+     * Hapus tanggapan yang SAYA berikan. TIDAK bisa kalau Atasan Penilai
+     * orang yang ditanggapi sudah memberi tanggapannya - tahap penilaian
+     * sudah berjalan lebih jauh. Penunjukan korelasi tetap, jadi bisa
+     * menanggapi ulang.
+     */
+    public function destroyGivenFeedback(Feedback $feedback)
+    {
+        abort_unless((int) $feedback->reviewer_id === (int) Auth::id(), 403);
+
+        $target = $feedback->employee;
+
+        if ($target && $this->givenFeedbackTerkunci($target)) {
+            return redirect(route('employee.dashboard') . '#tanggapan-saya-berikan')
+                ->withErrors(['feedback_delete' => 'Tanggapan untuk ' . $target->name . ' tidak bisa dihapus karena Atasan Penilai sudah memberi tanggapan.']);
+        }
+
+        $feedback->delete();
+
+        // Tanggapan berkurang -> status "siap dinilai" target bisa gugur; hapus log
+        // notifikasinya supaya dikirim ulang saat syaratnya terpenuhi lagi.
+        if ($target) {
+            FcmNotificationLog::where('employee_id', $target->id)
+                ->whereIn('notification_type', [
+                    FcmNotificationLog::TYPE_SIAP_DINILAI_PENILAI,
+                    FcmNotificationLog::TYPE_SIAP_DINILAI_PENILAI_PEJABAT,
+                ])
+                ->delete();
+        }
+
+        return redirect(route('employee.dashboard') . '#tanggapan-saya-berikan')
+            ->with('success', 'Tanggapan dihapus. Kamu bisa menanggapi ulang dari daftar rekan kerja.');
+    }
+
+    private function givenFeedbackTerkunci(User $target): bool
+    {
+        return $target->role === 'pejabat'
+            ? $target->atasanPenilaiPejabatSudahMenanggapi()
+            : $target->atasanPenilaiSudahMenanggapi();
     }
 
     private function isDuplicateFeedbackError(QueryException $e): bool

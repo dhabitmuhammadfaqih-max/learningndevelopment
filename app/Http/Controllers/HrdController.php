@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Concerns\FiltersByTahun;
+use App\Http\Controllers\Concerns\ManagesKorelasi;
 use App\Models\User;
 use App\Models\Feedback;
 use App\Services\NotificationTriggerService;
@@ -31,6 +32,75 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 class HrdController extends Controller
 {
     use FiltersByTahun;
+    use ManagesKorelasi;
+
+    /*
+    |--------------------------------------------------------------------------
+    | ATUR KORELASI OLEH HRD (edit / hapus korelasi pegawai & pejabat)
+    |--------------------------------------------------------------------------
+    | Memakai logika yang sama dengan halaman Atur Korelasi milik Penilai
+    | (Concerns\ManagesKorelasi). Bedanya: begitu ATASAN PENILAI sudah mengisi
+    | tanggapannya, korelasi yang sudah ditunjuk TIDAK BISA dihapus/dicabut
+    | lewat halaman HRD ini (hanya boleh menambah). Lihat korelasiTerkunci().
+    */
+    public function korelasi($id)
+    {
+        $subject = $this->korelasiSubject($id);
+        $terkunci = $this->korelasiTerkunci($subject);
+
+        return $this->renderKorelasiPage(
+            $subject,
+            $subject->role,
+            route('admin.korelasi.update', $subject->id),
+            $terkunci ? null : route('admin.korelasi.reset', $subject->id),
+            [
+                'back_url'      => route('admin.employee', $subject->id),
+                'lock_selected' => $terkunci,
+                'lock_note'     => $terkunci
+                    ? 'Atasan Penilai sudah memberi tanggapan untuk ' . $subject->name . ', jadi korelasi yang sudah ditunjuk tidak bisa dihapus atau dicabut. Kamu masih bisa menambah korelasi baru.'
+                    : null,
+            ]
+        );
+    }
+
+    public function updateKorelasi(Request $request, $id)
+    {
+        $subject = $this->korelasiSubject($id);
+
+        return $this->saveKorelasi(
+            $request,
+            $subject,
+            $subject->role,
+            route('admin.korelasi', $subject->id),
+            $this->korelasiTerkunci($subject)
+        );
+    }
+
+    public function resetKorelasi(Request $request, $id)
+    {
+        $subject = $this->korelasiSubject($id);
+
+        if ($this->korelasiTerkunci($subject)) {
+            return back()->withErrors([
+                'reset' => 'Korelasi ' . $subject->name . ' tidak bisa dihapus karena Atasan Penilai sudah memberi tanggapan.',
+            ]);
+        }
+
+        return $this->performKorelasiReset($request, $subject, $subject->role, route('admin.korelasi', $subject->id));
+    }
+
+    private function korelasiSubject($id): User
+    {
+        return User::whereIn('role', ['pegawai', 'pejabat'])->findOrFail($id);
+    }
+
+    /** Atasan Penilai (tahun aktif) sudah mengisi tanggapannya untuk akun ini? */
+    private function korelasiTerkunci(User $subject): bool
+    {
+        return $subject->role === 'pejabat'
+            ? $subject->atasanPenilaiPejabatSudahMenanggapi()
+            : $subject->atasanPenilaiSudahMenanggapi();
+    }
 
     private const EVALUATOR_ROLES = ['pejabat', 'hrd'];
 

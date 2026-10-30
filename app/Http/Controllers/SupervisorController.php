@@ -556,7 +556,8 @@ class SupervisorController extends Controller
             $pejabat,
             'pejabat',
             route('supervisor.official.korelasi.update', $pejabat->id),
-            route('supervisor.official.korelasi.reset', $pejabat->id)
+            route('supervisor.official.korelasi.reset', $pejabat->id),
+            ['tanggapan_delete_url' => route('supervisor.official.korelasi.tanggapan.destroy', [$pejabat->id, '__ID__'])]
         );
     }
 
@@ -581,6 +582,17 @@ class SupervisorController extends Controller
             'pejabat',
             route('supervisor.official.korelasi', $pejabat->id)
         );
+    }
+
+    /**
+     * Hapus SATU tanggapan korelasi pejabat $id (hanya tanggapannya) - lihat
+     * Concerns\ManagesKorelasi::deleteKorelasiTanggapan().
+     */
+    public function destroyKorelasiTanggapan(Request $request, $id, $reviewer)
+    {
+        $pejabat = $this->atasanOfPejabat($id);
+
+        return $this->deleteKorelasiTanggapan($pejabat, 'pejabat', (int) $reviewer, route('supervisor.official.korelasi', $pejabat->id));
     }
 
     private function atasanOfPejabat($id): User

@@ -634,14 +634,47 @@
 
                 <div class="space-y-4 max-h-[420px] overflow-y-auto pr-1">
                     @forelse ($myGivenFeedbacks as $feedback)
-                        <div class="pb-4 border-b border-slate-50 last:border-b-0 last:pb-0">
+                        @php $terkunci = in_array($feedback->id, $lockedGivenFeedbackIds ?? [], true); @endphp
+                        <div class="pb-4 border-b border-slate-50 last:border-b-0 last:pb-0" x-data="{ editing: false }">
                             <div class="flex items-center gap-2 mb-1">
                                 <span class="w-7 h-7 rounded-full bg-indigo-50 text-indigo-600 grid place-items-center text-[11px] font-bold shrink-0">
                                     {{ mb_substr($feedback->employee->name, 0, 1) }}
                                 </span>
-                                <span class="text-sm font-semibold text-slate-700">{{ $feedback->employee->name }}</span>
+                                <span class="text-sm font-semibold text-slate-700 flex-1 min-w-0 truncate">{{ $feedback->employee->name }}</span>
+
+                                <div class="flex items-center gap-2 shrink-0" x-show="! editing">
+                                    <button type="button" x-on:click="editing = true"
+                                            class="text-xs font-semibold text-blue-600 hover:text-blue-700">Ubah</button>
+
+                                    @unless ($terkunci)
+                                        <form method="POST" action="{{ route('employee.feedback.destroy', $feedback) }}"
+                                              onsubmit="return confirm('Hapus tanggapan untuk {{ addslashes($feedback->employee->name) }}? Kamu bisa menanggapi ulang setelahnya.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-xs font-semibold text-red-500 hover:text-red-600">Hapus</button>
+                                        </form>
+                                    @endunless
+                                </div>
                             </div>
-                            <p class="text-sm text-slate-500 pl-9">{{ $feedback->feedback }}</p>
+
+                            <p class="text-sm text-slate-500 pl-9" x-show="! editing">{{ $feedback->feedback }}</p>
+
+                            @if ($terkunci)
+                                <p class="text-[11px] text-amber-600 pl-9 mt-1" x-show="! editing">
+                                    Tidak bisa dihapus: Atasan Penilai sudah menanggapi. Isi tanggapan masih bisa diubah.
+                                </p>
+                            @endif
+
+                            <form method="POST" action="{{ route('employee.feedback.update', $feedback) }}" class="pl-9 mt-1" x-show="editing" x-cloak>
+                                @csrf
+                                @method('PUT')
+                                <textarea name="feedback" rows="3" required minlength="10"
+                                          class="w-full rounded-xl border-slate-200 text-sm focus:border-blue-500 focus:ring-blue-500">{{ $feedback->feedback }}</textarea>
+                                <div class="flex gap-2 mt-2">
+                                    <button type="submit" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700">Simpan</button>
+                                    <button type="button" x-on:click="editing = false" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50">Batal</button>
+                                </div>
+                            </form>
                         </div>
                     @empty
                         <p class="text-sm text-slate-400">Anda belum memberi tanggapan ke rekan kerja.</p>

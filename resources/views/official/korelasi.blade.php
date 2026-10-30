@@ -225,6 +225,53 @@
         </div>
     </form>
 
+    {{-- ===== Tanggapan masuk + hapus per-tanggapan (khusus Penilai/Atasan) =====
+         Hanya tanggapannya yang dihapus; penunjukan korelasi tetap. --}}
+    @if (! empty($tanggapanDeleteUrl))
+        <div style="margin-top:24px; background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:18px 22px;">
+            <h3 style="font-size:14px; font-weight:700; color:#1e293b; margin:0;">Tanggapan yang Sudah Masuk ({{ $tanggapanRows->count() }})</h3>
+            <p style="font-size:13px; color:#64748b; margin:6px 0 0; line-height:1.5;">
+                Hapus tanggapan yang keliru. Yang dihapus hanya tanggapannya; orangnya tetap menjadi korelasi dan bisa menanggapi ulang.
+            </p>
+
+            @if ($tanggapanTerkunci)
+                <p style="font-size:13px; color:#b45309; background:#fffbeb; border-radius:10px; padding:8px 12px; margin:10px 0 0;">
+                    Tidak bisa dihapus: penilaian {{ $employee->name }} sudah ditanda-tangani HRD.
+                </p>
+            @endif
+
+            @forelse ($tanggapanRows as $row)
+                <div style="display:flex; gap:12px; align-items:flex-start; justify-content:space-between; border-top:1px solid #f1f5f9; padding:12px 0; margin-top:12px;">
+                    <div style="min-width:0;">
+                        <div style="font-size:14px; font-weight:600; color:#1e293b;">
+                            {{ $row['name'] }}
+                            <span style="font-size:11px; font-weight:600; color:#64748b; background:#f1f5f9; border-radius:999px; padding:2px 8px; margin-left:6px;">
+                                {{ $row['role'] === 'pejabat' ? 'Pejabat' : 'Pegawai' }}{{ $row['unit'] ? ' · ' . $row['unit'] : '' }}
+                            </span>
+                        </div>
+                        <div style="font-size:12px; color:#94a3b8; margin-top:2px;">{{ optional($row['at'])->format('d M Y H:i') }}</div>
+                        <p style="font-size:13px; color:#475569; margin:6px 0 0; line-height:1.5;">{{ $row['excerpt'] }}</p>
+                    </div>
+
+                    @unless ($tanggapanTerkunci)
+                        <form method="POST"
+                              action="{{ str_replace('__ID__', $row['reviewer_id'], $tanggapanDeleteUrl) }}"
+                              onsubmit="return confirm('Hapus tanggapan dari {{ addslashes($row['name']) }}? Tidak bisa dikembalikan.');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit"
+                                    style="border:0; background:#fee2e2; color:#b91c1c; font-weight:700; font-size:12px; padding:7px 14px; border-radius:10px; cursor:pointer; white-space:nowrap;">
+                                Hapus
+                            </button>
+                        </form>
+                    @endunless
+                </div>
+            @empty
+                <p style="font-size:13px; color:#94a3b8; margin:12px 0 0;">Belum ada tanggapan yang masuk.</p>
+            @endforelse
+        </div>
+    @endif
+
     {{-- ===== Reset korelasi ke 0 =====
          Form TERPISAH dari form simpan di atas (HTML tidak boleh bersarang).
          Style inline supaya tidak butuh rebuild Tailwind. --}}

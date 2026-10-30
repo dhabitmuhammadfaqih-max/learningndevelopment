@@ -1490,7 +1490,8 @@ class OfficialController extends Controller
             $employee,
             'pegawai',
             route('official.employee.korelasi.update', $employee->id),
-            route('official.employee.korelasi.reset', $employee->id)
+            route('official.employee.korelasi.reset', $employee->id),
+            ['tanggapan_delete_url' => route('official.employee.korelasi.tanggapan.destroy', [$employee->id, '__ID__'])]
         );
     }
 
@@ -1519,6 +1520,17 @@ class OfficialController extends Controller
             'pegawai',
             route('official.employee.korelasi', $employee->id)
         );
+    }
+
+    /**
+     * Hapus SATU tanggapan korelasi pegawai $id (hanya tanggapannya, bukan
+     * penunjukan korelasinya) - lihat Concerns\ManagesKorelasi::deleteKorelasiTanggapan().
+     */
+    public function destroyKorelasiTanggapan(Request $request, $id, $reviewer)
+    {
+        $employee = $this->penilaiOfEmployee($id);
+
+        return $this->deleteKorelasiTanggapan($employee, 'pegawai', (int) $reviewer, route('official.employee.korelasi', $employee->id));
     }
 
     /**

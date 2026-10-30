@@ -131,7 +131,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/akun/password', [\App\Http\Controllers\AccountPasswordController::class, 'edit'])
         ->name('account.password.edit');
-        
+
     Route::put('/akun/password', [\App\Http\Controllers\AccountPasswordController::class, 'update'])
         ->name('account.password.update');
 
@@ -164,6 +164,19 @@ Route::middleware('auth')->group(function () {
                 '/feedback',
                 [EmployeeController::class, 'feedback']
             )->name('feedback');
+
+            // Ubah / hapus tanggapan korelasi yang SAYA berikan. Hapus ditolak
+            // kalau Atasan Penilai target sudah menanggapi (lihat
+            // EmployeeController::destroyGivenFeedback()).
+            Route::put(
+                '/feedback/{feedback}',
+                [EmployeeController::class, 'updateGivenFeedback']
+            )->whereNumber('feedback')->name('feedback.update');
+
+            Route::delete(
+                '/feedback/{feedback}',
+                [EmployeeController::class, 'destroyGivenFeedback']
+            )->whereNumber('feedback')->name('feedback.destroy');
 
             Route::post(
                 '/penilaian/{evaluation}/tanggapan',
@@ -326,6 +339,10 @@ Route::middleware('auth')->group(function () {
             // Reset korelasi pegawai ke 0 (kartu "Reset" di halaman Atur Korelasi).
             Route::delete('/pegawai/{id}/korelasi', [OfficialController::class, 'resetKorelasi'])
                 ->name('employee.korelasi.reset');
+            // Penilai: hapus SATU tanggapan korelasi (bukan penunjukannya).
+            Route::delete('/pegawai/{id}/korelasi/tanggapan/{reviewer}', [OfficialController::class, 'destroyKorelasiTanggapan'])
+                ->whereNumber(['id', 'reviewer'])
+                ->name('employee.korelasi.tanggapan.destroy');
         });
 
     // Catatan: role 'pegawai' ditambahkan ke middleware grup 'official.*'
@@ -423,6 +440,10 @@ Route::middleware('auth')->group(function () {
                 ->name('official.korelasi.update');
             Route::delete('/pejabat/{id}/korelasi', [SupervisorController::class, 'resetKorelasi'])
                 ->name('official.korelasi.reset');
+            // Atasan: hapus SATU tanggapan korelasi pejabat (bukan penunjukannya).
+            Route::delete('/pejabat/{id}/korelasi/tanggapan/{reviewer}', [SupervisorController::class, 'destroyKorelasiTanggapan'])
+                ->whereNumber(['id', 'reviewer'])
+                ->name('official.korelasi.tanggapan.destroy');
         });
 
 

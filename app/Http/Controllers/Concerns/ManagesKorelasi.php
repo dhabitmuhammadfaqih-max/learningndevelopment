@@ -14,6 +14,7 @@ use App\Services\NotificationTriggerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Logika bersama halaman "Atur Korelasi": PENILAI/ATASAN menentukan
@@ -67,7 +68,13 @@ trait ManagesKorelasi
         return min($min, $pool);
     }
 
-    protected function renderKorelasiPage(User $subject, string $targetRole, string $formAction, ?string $resetAction = null)
+    /**
+     * $opts['tanggapan_delete_url'] (opsional): URL DELETE per-tanggapan dengan
+     * placeholder __ID__ (= id pemberi tanggapan). Kalau diisi, halaman juga
+     * menampilkan daftar tanggapan yang sudah masuk + tombol Hapus - fitur
+     * khusus Penilai/Atasan (hanya hapus tanggapan, tanpa edit).
+     */
+    protected function renderKorelasiPage(User $subject, string $targetRole, string $formAction, ?string $resetAction = null, array $opts = [])
     {
         // Korelasi yang sudah dipilih = orang-orang yang akan memberi
         // tanggapan KE $subject.
@@ -108,9 +115,31 @@ trait ManagesKorelasi
         $tanggapanCount = count($givenIds);
         $sudahDinilai = $this->korelasiSudahDinilai($subject, $targetRole);
 
+        $tanggapanDeleteUrl = $opts['tanggapan_delete_url'] ?? null;
+        $tanggapanRows = collect();
+        $tanggapanTerkunci = false;
+
+        if ($tanggapanDeleteUrl) {
+            $tanggapanTerkunci = $this->tanggapanKorelasiTerkunci($subject, $targetRole);
+
+            $tanggapanRows = Feedback::where('employee_id', $subject->id)
+                ->with('reviewer:id,name,role,unit_kerja')
+                ->orderByDesc('created_at')
+                ->get()
+                ->map(fn ($f) => [
+                    'reviewer_id' => (int) $f->reviewer_id,
+                    'name'        => $f->reviewer?->name ?? '(akun sudah dihapus)',
+                    'role'        => $f->reviewer?->role,
+                    'unit'        => $f->reviewer?->unit_kerja,
+                    'excerpt'     => Str::limit((string) $f->feedback, 200),
+                    'at'          => $f->created_at,
+                ]);
+        }
+
         return view('official.korelasi', compact(
             'employee', 'candidates', 'selectedIds', 'units', 'formAction', 'targetLabel', 'minKorelasi',
-            'resetAction', 'assignedCount', 'tanggapanCount', 'sudahDinilai'
+            'resetAction', 'assignedCount', 'tanggapanCount', 'sudahDinilai',
+            'tanggapanDeleteUrl', 'tanggapanRows', 'tanggapanTerkunci'
         ));
     }
 
@@ -343,5 +372,57 @@ trait ManagesKorelasi
 
         return redirect($redirectUrl)
             ->with('success', 'Korelasi untuk ' . $subject->name . ' disimpan (' . $finalIds->count() . ' orang).');
+    }
+
+    /**
+     * Tanggapan korelasi tidak bisa dihapus Penilai/Atasan kalau HRD sudah
+     * menandatangani penilaian $subject (sudah jadi bagian dokumen yang disahkan).
+     */
+    protected function tanggapanKorelasiTerkunci(User $subject, string $targetRole): bool
+    {
+        return $targetRole === 'pejabat'
+            ? $subject->hrdSudahMenandatanganiPenilaianPejabat()
+            : $subject->hrdSudahMenandatanganiPenilaian();
+    }
+
+    /**
+     * Hapus SATU tanggapan korelasi ($reviewerId -> $subject). Hanya
+     * tanggapannya; penunjukan korelasi (KorelasiAssignment) tetap, jadi
+     * pemberi tanggapan bisa mengisi ulang dari dashboard-nya.
+     */
+    protected function deleteKorelasiTanggapan(User $subject, string $targetRole, int $reviewerId, string $redirectUrl)
+    {
+        $feedback = Feedback::where('employee_id', $subject->id)
+            ->where('reviewer_id', $reviewerId)
+            ->first();
+
+        if (! $feedback) {
+            return redirect($redirectUrl)->withErrors(['tanggapan' => 'Tanggapan tersebut tidak ditemukan (mungkin sudah dihapus).']);
+        }
+
+        if ($this->tanggapanKorelasiTerkunci($subject, $targetRole)) {
+            return redirect($redirectUrl)->withErrors([
+                'tanggapan' => 'Tanggapan tidak bisa dihapus karena penilaian ' . $subject->name . ' sudah ditanda-tangani HRD.',
+            ]);
+        }
+
+        $namaPemberi = User::whereKey($reviewerId)->value('name') ?? 'pemberi tanggapan';
+
+        // Lewat model supaya tercatat otomatis di Audit Log (trait Auditable).
+        $feedback->delete();
+
+        // Tanggapan berkurang -> status "siap dinilai" bisa gugur; hapus log
+        // notifikasinya supaya diberi tahu lagi saat syaratnya terpenuhi ulang.
+        FcmNotificationLog::where('employee_id', $subject->id)
+            ->whereIn('notification_type', [
+                FcmNotificationLog::TYPE_SIAP_DINILAI_PENILAI,
+                FcmNotificationLog::TYPE_SIAP_DINILAI_PENILAI_PEJABAT,
+            ])
+            ->delete();
+
+        return redirect($redirectUrl)->with(
+            'success',
+            'Tanggapan dari ' . $namaPemberi . ' untuk ' . $subject->name . ' dihapus. Penunjukan korelasinya tetap, jadi ia bisa menanggapi ulang.'
+        );
     }
 }
