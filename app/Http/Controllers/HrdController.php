@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Concerns\FiltersByTahun;
-use App\Http\Controllers\Concerns\ManagesKorelasi;
 use App\Models\User;
 use App\Models\Feedback;
 use App\Services\NotificationTriggerService;
@@ -32,75 +31,6 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 class HrdController extends Controller
 {
     use FiltersByTahun;
-    use ManagesKorelasi;
-
-    /*
-    |--------------------------------------------------------------------------
-    | ATUR KORELASI OLEH HRD (edit / hapus korelasi pegawai & pejabat)
-    |--------------------------------------------------------------------------
-    | Memakai logika yang sama dengan halaman Atur Korelasi milik Penilai
-    | (Concerns\ManagesKorelasi). Bedanya: begitu ATASAN PENILAI sudah mengisi
-    | tanggapannya, korelasi yang sudah ditunjuk TIDAK BISA dihapus/dicabut
-    | lewat halaman HRD ini (hanya boleh menambah). Lihat korelasiTerkunci().
-    */
-    public function korelasi($id)
-    {
-        $subject = $this->korelasiSubject($id);
-        $terkunci = $this->korelasiTerkunci($subject);
-
-        return $this->renderKorelasiPage(
-            $subject,
-            $subject->role,
-            route('admin.korelasi.update', $subject->id),
-            $terkunci ? null : route('admin.korelasi.reset', $subject->id),
-            [
-                'back_url'      => route('admin.employee', $subject->id),
-                'lock_selected' => $terkunci,
-                'lock_note'     => $terkunci
-                    ? 'Atasan Penilai sudah memberi tanggapan untuk ' . $subject->name . ', jadi korelasi yang sudah ditunjuk tidak bisa dihapus atau dicabut. Kamu masih bisa menambah korelasi baru.'
-                    : null,
-            ]
-        );
-    }
-
-    public function updateKorelasi(Request $request, $id)
-    {
-        $subject = $this->korelasiSubject($id);
-
-        return $this->saveKorelasi(
-            $request,
-            $subject,
-            $subject->role,
-            route('admin.korelasi', $subject->id),
-            $this->korelasiTerkunci($subject)
-        );
-    }
-
-    public function resetKorelasi(Request $request, $id)
-    {
-        $subject = $this->korelasiSubject($id);
-
-        if ($this->korelasiTerkunci($subject)) {
-            return back()->withErrors([
-                'reset' => 'Korelasi ' . $subject->name . ' tidak bisa dihapus karena Atasan Penilai sudah memberi tanggapan.',
-            ]);
-        }
-
-        return $this->performKorelasiReset($request, $subject, $subject->role, route('admin.korelasi', $subject->id));
-    }
-
-    private function korelasiSubject($id): User
-    {
-        return User::whereIn('role', ['pegawai', 'pejabat'])->findOrFail($id);
-    }
-
-    /** Atasan Penilai (tahun aktif) sudah mengisi tanggapannya untuk akun ini? */
-    private function korelasiTerkunci(User $subject): bool
-    {
-        return $subject->role === 'pejabat'
-            ? $subject->atasanPenilaiPejabatSudahMenanggapi()
-            : $subject->atasanPenilaiSudahMenanggapi();
-    }
 
     private const EVALUATOR_ROLES = ['pejabat', 'hrd'];
 
@@ -1191,6 +1121,23 @@ class HrdController extends Controller
             ],
         ]);
 
+        // Email dibentuk otomatis dari username dan harus unik. Akun lama yang
+        // username-nya pernah diganti bisa masih membawa email lama, jadi
+        // username yang "bebas" belum tentu emailnya bebas - cek di sini supaya
+        // tidak berujung error 500 dari constraint database.
+        $emailBaru = $validated['username'] . '@pegawai.local';
+        $pemilikEmail = User::where('email', $emailBaru)->first();
+
+        if ($pemilikEmail) {
+            return back()
+                ->withErrors([
+                    'username' => 'Username "' . $validated['username'] . '" tidak bisa dipakai karena email ' . $emailBaru
+                        . ' masih tercatat di akun lain (' . $pemilikEmail->name . ', username: ' . $pemilikEmail->username
+                        . '). Pakai username lain, atau rapikan akun tersebut dulu.',
+                ])
+                ->withInput();
+        }
+
         User::create([
             'name' => $validated['name'],
             'username' => $validated['username'],
@@ -1910,7 +1857,9 @@ class HrdController extends Controller
                 $username = $baseUsername;
                 $suffix = 1;
 
-                while (User::where('username', $username)->exists()) {
+                while (User::where('username', $username)
+                    ->orWhere('email', $username . '@pegawai.local')
+                    ->exists()) {
                     $username =
                         $baseUsername . '_' . (++$suffix);
                 }
@@ -2224,9 +2173,28 @@ class HrdController extends Controller
 
         $accountBolehMenilaiPegawaiLain = $validated['role'] === 'pegawai' && !empty($validated['boleh_menilai_pegawai_lain']);
 
+        // Email akun dibentuk dari username (username@pegawai.local). Ikut
+        // disinkronkan saat username berubah supaya tidak tertinggal email
+        // lama yang kelak bikin username itu "terpakai" diam-diam.
+        $emailBaru = $validated['username'] . '@pegawai.local';
+
+        if ($emailBaru !== $account->email) {
+            $bentrok = User::where('email', $emailBaru)->where('id', '!=', $account->id)->first();
+
+            if ($bentrok) {
+                return back()
+                    ->withErrors([
+                        'username' => 'Username "' . $validated['username'] . '" tidak bisa dipakai karena email ' . $emailBaru
+                            . ' masih tercatat di akun lain (' . $bentrok->name . ').',
+                    ])
+                    ->withInput();
+            }
+        }
+
         $account->update([
             'name' => $validated['name'],
             'username' => $validated['username'],
+            'email' => $emailBaru,
             'nik' => $validated['nik'],
             'unit_kerja' => $validated['unit_kerja'] ?? null,
             'jabatan' => $validated['jabatan'] ?? null,
