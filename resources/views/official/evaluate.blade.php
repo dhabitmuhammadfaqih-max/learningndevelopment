@@ -191,6 +191,40 @@
              supaya semua checklist pejabat ada di luar/Dashboard, bukan di
              halaman Evaluate ini. --}}
 
+        {{-- Tanggapan & Rekomendasi Atasan Penilai (read-only untuk Penilai) --}}
+        @if (! empty($atasanFeedback))
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7">
+                <h3 class="text-lg font-bold text-slate-800">Tanggapan Atasan Penilai</h3>
+                <p class="text-xs text-slate-400 mt-1 mb-4">
+                    Oleh {{ $atasanFeedback->supervisor->name ?? '-' }}
+                    &middot; {{ optional($atasanFeedback->updated_at)->format('d M Y') }}
+                </p>
+
+                @if ($atasanFeedback->feedback)
+                    <p class="text-sm text-slate-600 bg-slate-50 rounded-xl px-4 py-3 leading-relaxed">{{ $atasanFeedback->feedback }}</p>
+                @endif
+
+                <div class="mt-4 space-y-2 text-sm text-slate-600">
+                    <p><span class="font-semibold text-slate-700">Rekomendasi:</span> {{ $atasanFeedback->recommendationLabel() }}</p>
+                    @if ($atasanFeedback->kenaikan_gaji_amount)
+                        <p>
+                            <span class="font-semibold text-slate-700">Nominal Kenaikan Gaji:</span>
+                            Rp {{ number_format($atasanFeedback->kenaikan_gaji_amount, 0, ',', '.') }}
+                        </p>
+                    @endif
+                </div>
+
+                @if ($atasanFeedback->signature)
+                    <img src="{{ Storage::disk('private')->url($atasanFeedback->signature) }}" alt="Tanda tangan Atasan Penilai"
+                         class="mt-4 w-full max-w-[220px] h-24 object-contain border border-slate-200 rounded-xl bg-slate-50">
+                @endif
+            </div>
+        @elseif (! empty($atasanFeedbackDitutup))
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 text-slate-500 px-5 py-4 text-sm">
+                Atasan Penilai sudah menanggapi, tetapi tanggapan dan rekomendasinya ditutup dan tidak ditampilkan kepada Penilai.
+            </div>
+        @endif
+
         {{-- Berikan Penilaian --}}
         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7">
             <h3 class="text-lg font-bold text-slate-800 mb-5">Berikan Penilaian</h3>

@@ -149,6 +149,32 @@
                 @endforelse
             </div>
 
+            {{-- Buka/tutup tanggapan & rekomendasi dari Penilai (bisa kapan saja,
+                 juga setelah form tanggapan terkunci) --}}
+            @if ($supervisorFeedback)
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7 flex flex-wrap items-center justify-between gap-4">
+                    <div class="min-w-0">
+                        <h3 class="text-sm font-bold text-slate-700">Tampilan untuk Penilai</h3>
+                        <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                            @if ($supervisorFeedback->hidden_from_penilai)
+                                Tanggapan dan rekomendasi Anda <span class="font-semibold">ditutup</span> dari Penilai.
+                            @else
+                                Tanggapan dan rekomendasi Anda <span class="font-semibold">bisa dilihat</span> Penilai.
+                            @endif
+                        </p>
+                    </div>
+                    <form method="POST" action="{{ route('official.employee.tanggapan.visibility', $employee->id) }}">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="hidden_from_penilai" value="{{ $supervisorFeedback->hidden_from_penilai ? 0 : 1 }}">
+                        <button type="submit"
+                                class="rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold px-4 py-2.5 transition">
+                            {{ $supervisorFeedback->hidden_from_penilai ? 'Buka untuk Penilai' : 'Tutup dari Penilai' }}
+                        </button>
+                    </form>
+                </div>
+            @endif
+
             {{-- Tanggapan Saya (Atasan Penilai) --}}
             <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7">
                 <h3 class="text-lg font-bold text-slate-800 mb-5">Tanggapan Saya (Atasan Penilai)</h3>
@@ -232,6 +258,16 @@
                                 Tanda tangan akun Anda akan otomatis dipakai untuk tanggapan ini.
                             </p>
                         </div>
+
+                        <label class="mt-5 flex items-start gap-2.5 text-sm text-slate-600 cursor-pointer max-w-xl">
+                            <input type="checkbox" name="hidden_from_penilai" value="1"
+                                   class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                   @checked(old('hidden_from_penilai', $supervisorFeedback?->hidden_from_penilai))>
+                            <span>
+                                <span class="font-semibold text-slate-700">Tutup dari Penilai</span><br>
+                                <span class="text-xs text-slate-400">Tanggapan dan rekomendasi ini tidak akan ditampilkan kepada Penilai pegawai ini. Bisa diubah lagi kapan saja.</span>
+                            </span>
+                        </label>
 
                         <button type="submit"
                                 class="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-6 py-3 transition">

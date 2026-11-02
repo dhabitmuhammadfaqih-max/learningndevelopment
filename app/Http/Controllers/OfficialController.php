@@ -29,6 +29,11 @@ class OfficialController extends Controller
         $employees = $this->scopedEmployeesQuery()
             ->withCount('feedbacksReceived')
             ->withCount('supervisorFeedbacks')
+            // Hanya tahun berjalan: dipakai tombol "Edit Penilaian" -> "Lihat
+            // Penilaian" begitu Atasan Penilai sudah menanggapi tahun ini.
+            ->withCount(['supervisorFeedbacks as supervisor_feedbacks_aktif_count' => function ($query) {
+                $query->tahunAktif();
+            }])
             ->withCount('korelasiPemberi')
             ->with(['evaluations' => function ($query) {
                 // Difilter ke tahun berjalan supaya status "sudah dinilai"
@@ -482,11 +487,32 @@ class OfficialController extends Controller
         $korelasiStatus = $this->korelasiStatusList($employee, $peerFeedbacks);
         $minKorelasi = $employee->is_spg ? 0 : User::MIN_TANGGAPAN_KORELASI;
 
+        // Tanggapan & rekomendasi Atasan Penilai (tahun berjalan) untuk pegawai
+        // ini - ditampilkan ke Penilai (read-only). Kalau Atasan Penilai
+        // "menutupnya" (hidden_from_penilai), Penilai langsung pegawai ini
+        // TIDAK melihat isinya; HRD & atasan dari atasan tetap melihat.
+        $atasanFeedback = SupervisorFeedback::where('employee_id', $employee->id)
+            ->tahunAktif()
+            ->with('supervisor:id,name')
+            ->latest()
+            ->first();
+
+        $atasanFeedbackDitutup = false;
+
+        if ($atasanFeedback
+            && $atasanFeedback->hidden_from_penilai
+            && (int) $employee->supervisor_id === (int) Auth::id()) {
+            $atasanFeedbackDitutup = true;
+            $atasanFeedback = null;
+        }
+
         return view('official.evaluate', compact(
             'employee',
             'peerFeedbacks',
             'otherEvaluations',
             'myEvaluation',
+            'atasanFeedback',
+            'atasanFeedbackDitutup',
             'evaluationLocked',
             'readyToEvaluate',
             'korelasiStatus',
@@ -904,6 +930,38 @@ class OfficialController extends Controller
      * Simpan Tanggapan Atasan dari Atasan Penilai untuk pegawai. Tidak ada
      * jalur nilai di sini sama sekali - cuma feedback + tanda tangan.
      */
+    /**
+     * Atasan Penilai membuka/menutup tanggapan & rekomendasinya dari Penilai
+     * pegawai ini. Bisa kapan saja (juga setelah form tanggapan terkunci),
+     * karena yang diubah hanya siapa yang boleh melihat, bukan isinya.
+     */
+    public function toggleTanggapanVisibility(Request $request, $id)
+    {
+        $employee = User::where('role', 'pegawai')->findOrFail($id);
+
+        if ((int) $employee->atasan_pejabat_id !== (int) Auth::id()) {
+            abort(403, 'Anda bukan Atasan Penilai yang ditugaskan untuk pegawai ini.');
+        }
+
+        $feedback = SupervisorFeedback::where('employee_id', $employee->id)
+            ->where('supervisor_id', Auth::id())
+            ->tahunAktif()
+            ->first();
+
+        if (! $feedback) {
+            return back()->with('error', 'Tanggapan belum diberikan.');
+        }
+
+        $feedback->update(['hidden_from_penilai' => $request->boolean('hidden_from_penilai')]);
+
+        return back()->with(
+            'success',
+            $feedback->hidden_from_penilai
+                ? 'Tanggapan & rekomendasi Anda sekarang ditutup dari Penilai.'
+                : 'Tanggapan & rekomendasi Anda sekarang bisa dilihat Penilai.'
+        );
+    }
+
     public function giveTanggapanPegawai(Request $request, $id)
     {
         $employee = User::where('role', 'pegawai')->findOrFail($id);
@@ -1056,6 +1114,7 @@ class OfficialController extends Controller
                 'demosi_keterangan'     => $demosiKeterangan,
                 'mutasi_keterangan'     => $mutasiKeterangan,
                 'signature'             => $signaturePath,
+                'hidden_from_penilai'   => $request->boolean('hidden_from_penilai'),
             ]
         );
 

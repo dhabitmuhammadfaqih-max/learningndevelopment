@@ -21,6 +21,11 @@ class SupervisorFeedback extends Model
         'demosi_keterangan',
         'mutasi_keterangan',
         'signature',
+        'hidden_from_penilai',
+    ];
+
+    protected $casts = [
+        'hidden_from_penilai' => 'boolean',
     ];
 
     public function employee()

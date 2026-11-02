@@ -424,13 +424,23 @@
                                                 class="text-center rounded-xl bg-slate-100 text-slate-400 text-sm font-semibold px-4 py-2.5 cursor-not-allowed">
                                             Berikan Penilaian
                                         </button>
-                                        <button type="button"
-                                                class="text-center rounded-xl border border-blue-200 text-blue-600 text-sm font-semibold px-4 py-2.5 hover:bg-blue-50 transition"
-                                                data-url="{{ route('official.employee', $employee->id) }}"
-                                                data-locked="{{ $employee->supervisor_feedbacks_count > 0 ? '1' : '0' }}"
-                                                onclick="handleEditClick(this)">
-                                            Edit Penilaian
-                                        </button>
+                                        @if (($employee->supervisor_feedbacks_aktif_count ?? 0) > 0)
+                                            {{-- Atasan Penilai sudah menanggapi: nilai terkunci, jadi tombolnya
+                                                 hanya untuk MELIHAT penilaian + tanggapan/rekomendasi atasan. --}}
+                                            <a href="{{ route('official.employee', $employee->id) }}"
+                                               title="Atasan Penilai sudah menanggapi - nilai tidak bisa diubah lagi"
+                                               class="text-center rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold px-4 py-2.5 hover:bg-slate-200 transition">
+                                                Lihat Penilaian
+                                            </a>
+                                        @else
+                                            <button type="button"
+                                                    class="text-center rounded-xl border border-blue-200 text-blue-600 text-sm font-semibold px-4 py-2.5 hover:bg-blue-50 transition"
+                                                    data-url="{{ route('official.employee', $employee->id) }}"
+                                                    data-locked="0"
+                                                    onclick="handleEditClick(this)">
+                                                Edit Penilaian
+                                            </button>
+                                        @endif
                                     @elseif (! $readyToEvaluate)
                                         {{-- Belum boleh MENILAI (menunggu tanggapan korelasi dan/atau
                                              kehadiran dari HRD), tapi penilai boleh membuka halamannya

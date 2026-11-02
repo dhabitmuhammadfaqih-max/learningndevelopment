@@ -256,6 +256,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/pegawai/{id}/tanggapan', [OfficialController::class, 'giveTanggapanPegawai'])
             ->name('employee.tanggapan.store');
 
+        // Atasan Penilai membuka/menutup tanggapan & rekomendasinya dari Penilai.
+        Route::patch('/pegawai/{id}/tanggapan/visibilitas', [OfficialController::class, 'toggleTanggapanVisibility'])
+            ->whereNumber('id')
+            ->name('employee.tanggapan.visibility');
+
         // Tanggapan Atasan untuk pejabat (khusus Atasan Penilai,
         // users.atasan_penilai_pejabat_id) - versi employee.tanggapan di
         // atas, tapi untuk pejabat->pejabat. Lihat
