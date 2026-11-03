@@ -439,13 +439,17 @@ class User extends Authenticatable
      */
     public function checklistPertemuanLengkap(?int $tahun = null): bool
     {
-        // Kalau Penilai (users.supervisor_id) ATAU Atasan Pejabat
-        // (users.atasan_pejabat_id) pegawai ini menilai secara manual,
-        // seluruh proses pertemuan & evaluasi dianggap berjalan di luar
-        // sistem - jadi checklist "sudah bertemu" (baik bagian PEGAWAI
-        // maupun PENILAI) tidak perlu dicentang lewat sistem sama sekali.
-        // Lihat penilaianUtamaManual() & tanggapanAtasanManual().
-        if ($this->penilaianUtamaManual() || $this->tanggapanAtasanManual()) {
+        // Hanya kalau PENILAI (users.supervisor_id) pegawai ini menilai
+        // secara manual, seluruh proses pertemuan & evaluasi dianggap berjalan
+        // di luar sistem - jadi checklist "sudah bertemu" (bagian PEGAWAI
+        // maupun PENILAI) tidak perlu dicentang lewat sistem. Lihat
+        // penilaianUtamaManual().
+        //
+        // Atasan Penilai (users.atasan_pejabat_id) yang manual TIDAK lagi
+        // melewati checklist: pertemuan (selfie/kode) tetap WAJIB, cuma
+        // tanggapan tertulis atasannya yang diisi di luar aplikasi. Lihat
+        // tanggapanAtasanManual() & checklistPertemuanBolehDiisi().
+        if ($this->penilaianUtamaManual()) {
             return true;
         }
 
@@ -581,13 +585,13 @@ class User extends Authenticatable
      */
     public function checklistPertemuanPejabatLengkap(?int $tahun = null): bool
     {
-        // Sama seperti checklistPertemuanLengkap() versi pegawai - kalau
-        // Penilai (users.supervisor_id) ATAU Atasan Penilai (users.
-        // atasan_penilai_pejabat_id) pejabat ini menilai secara manual
-        // (lihat tanggapanPenilaiPejabatManual()), checklist "sudah
-        // bertemu" (bagian PEJABAT maupun ATASAN) tidak perlu dicentang
-        // lewat sistem sama sekali.
-        if ($this->tanggapanPenilaiPejabatManual()) {
+        // Sama seperti checklistPertemuanLengkap() versi pegawai - hanya
+        // kalau Penilai (users.supervisor_id) pejabat ini menilai secara
+        // manual (lihat penilaianUtamaManual()), checklist "sudah bertemu"
+        // (bagian PEJABAT maupun ATASAN) tidak perlu dicentang lewat sistem.
+        // Atasan Penilai (users.atasan_penilai_pejabat_id) yang manual TIDAK
+        // melewati checklist.
+        if ($this->penilaianUtamaManual()) {
             return true;
         }
 
