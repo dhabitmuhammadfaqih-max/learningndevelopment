@@ -942,6 +942,176 @@ class HrdController extends Controller
     }
 
     /**
+     * Download Excel "Hasil Final" penilaian: HANYA akun yang seluruh tahap
+     * progress-nya sudah Selesai (HRD sudah tanda tangan, dst) untuk tahun
+     * yang dipilih. Satu baris per akun (pegawai & pejabat), kolom sesuai
+     * format rekap HRD. Ikut filter halaman progress (q, role, penilai);
+     * filter "posisi" diabaikan karena yang diunduh memang yang sudah selesai.
+     */
+    public function progressExportFinal(Request $request)
+    {
+        $tahun = $this->selectedTahun($request);
+
+        $q       = strtolower(trim((string) $request->query('q', '')));
+        $role    = (string) $request->query('role', '');
+        $penilai = (string) $request->query('penilai', '');
+
+        $rows = $this->progressRows($tahun)->filter(function ($row) use ($q, $role, $penilai) {
+            $haystack = strtolower($row['name'] . ' ' . $row['username'] . ' ' . $row['unit'] . ' ' . ($row['penilai'] ?? ''));
+
+            return $row['complete']
+                && ($q === '' || str_contains($haystack, $q))
+                && ($role === '' || $row['role'] === $role)
+                && ($penilai === '' || ($row['penilai_id'] ? (string) $row['penilai_id'] : 'none') === $penilai);
+        })->values();
+
+        $users = User::whereIn('id', $rows->pluck('id'))
+            ->with(['atasanPenilaiPejabat'])
+            ->orderBy('name')
+            ->get();
+
+        $pegawaiIds = $users->where('role', 'pegawai')->pluck('id');
+        $pejabatIds = $users->where('role', 'pejabat')->pluck('id');
+
+        // Pegawai: penilaian Penilai = Evaluation dari users.supervisor_id;
+        // tanggapan Atasan Penilai = SupervisorFeedback (atau, kalau tidak
+        // ada, Evaluation dari pejabat lain selain Penilai).
+        $evaluations = Evaluation::tahunAktif($tahun)->whereIn('employee_id', $pegawaiIds)->get()->groupBy('employee_id');
+        $supFeedbacks = SupervisorFeedback::tahunAktif($tahun)->whereIn('employee_id', $pegawaiIds)->get()->groupBy('employee_id');
+
+        // Pejabat: OfficialEvaluation dari Penilai (supervisor_id) &
+        // OfficialSupervisorFeedback dari Atasan Penilai.
+        $officialEvaluations = OfficialEvaluation::tahunAktif($tahun)->whereIn('official_id', $pejabatIds)->get()->groupBy('official_id');
+        $officialFeedbacks = OfficialSupervisorFeedback::tahunAktif($tahun)->whereIn('official_id', $pejabatIds)->get()->groupBy('official_id');
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Hasil Final ' . $tahun);
+
+        $headers = [
+            'Vendor', 'NIK', 'Nama Lengkap', 'Jabatan', 'Departemen', 'Area',
+            'Skor Penilaian', 'Rekomendasi Penilai', 'Rekomendasi Atasan Penilai',
+            'Sakit', 'Ijin', 'Alpa', 'Terlambat', 'Menit Keterlambatan',
+            'Tanggal Masuk', 'Lama Kerja',
+        ];
+        $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
+
+        foreach ($headers as $i => $label) {
+            $sheet->setCellValueExplicit(
+                \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1) . '1',
+                $label,
+                DataType::TYPE_STRING
+            );
+        }
+        $sheet->getStyle("A1:{$lastCol}1")->applyFromArray([
+            'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '2563EB']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(32);
+
+        $r = 1;
+        foreach ($users as $user) {
+            $r++;
+
+            if ($user->role === 'pejabat') {
+                $penilaiEval = ($officialEvaluations[$user->id] ?? collect())
+                    ->first(fn ($e) => (int) $e->supervisor_id === (int) $user->supervisor_id);
+                $atasanFb = ($officialFeedbacks[$user->id] ?? collect())->first();
+                $atasanManual = (bool) ($user->atasanPenilaiPejabat && $user->atasanPenilaiPejabat->menilaiSecaraManual());
+                $atasanLabel = $atasanFb?->recommendationLabel();
+            } else {
+                $userEvals = $evaluations[$user->id] ?? collect();
+                $penilaiEval = $userEvals->first(fn ($e) => (int) $e->official_id === (int) $user->supervisor_id);
+                $atasanFb = ($supFeedbacks[$user->id] ?? collect())->first();
+                $atasanEval = $userEvals->first(fn ($e) => (int) $e->official_id !== (int) $user->supervisor_id);
+                $atasanManual = $user->tanggapanAtasanManual();
+                $atasanLabel = $atasanFb?->recommendationLabel() ?? $atasanEval?->recommendationLabel();
+            }
+
+            $rekomPenilai = $penilaiEval
+                ? $penilaiEval->recommendationLabel()
+                : ($user->penilaianUtamaManual() ? 'Manual (di luar sistem)' : '-');
+            $rekomAtasan = $atasanLabel
+                ?? ($atasanManual ? 'Manual (di luar sistem)' : '-');
+
+            $sheet->setCellValueExplicit("A{$r}", (string) ($user->vendor ?? ''), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("B{$r}", (string) ($user->nik ?? ''), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("C{$r}", (string) $user->name, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("D{$r}", (string) ($user->jabatan ?? ''), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("E{$r}", (string) ($user->departemen ?? ''), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("F{$r}", (string) ($user->unit_kerja ?? ''), DataType::TYPE_STRING);
+
+            if ($penilaiEval && $penilaiEval->score !== null) {
+                $sheet->setCellValue("G{$r}", $penilaiEval->score);
+            }
+
+            $sheet->setCellValueExplicit("H{$r}", $rekomPenilai, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("I{$r}", $rekomAtasan, DataType::TYPE_STRING);
+
+            $sheet->setCellValue("J{$r}", (int) $user->jumlah_sakit);
+            $sheet->setCellValue("K{$r}", (int) $user->jumlah_izin);
+            $sheet->setCellValue("L{$r}", (int) $user->jumlah_alpa);
+            $sheet->setCellValue("M{$r}", (int) $user->jumlah_terlambat);
+            $sheet->setCellValue("N{$r}", (int) $user->menit_terlambat);
+
+            if ($user->tanggal_masuk) {
+                $masuk = \Carbon\Carbon::parse($user->tanggal_masuk);
+                $sheet->setCellValue("O{$r}", \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel($masuk->startOfDay()));
+                $sheet->getStyle("O{$r}")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
+                $sheet->setCellValueExplicit("P{$r}", $this->lamaKerjaLabel($masuk), DataType::TYPE_STRING);
+            }
+        }
+
+        $lastRow = max($r, 1);
+
+        $sheet->getStyle("A1:{$lastCol}{$lastRow}")->applyFromArray([
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
+        ]);
+        $sheet->getStyle("A2:{$lastCol}{$lastRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+        $sheet->getStyle("G2:G{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("J2:P{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+        $widths = ['A' => 18, 'B' => 20, 'C' => 30, 'D' => 24, 'E' => 22, 'F' => 22,
+                   'G' => 14, 'H' => 26, 'I' => 28, 'J' => 8, 'K' => 8, 'L' => 8, 'M' => 11, 'N' => 14, 'O' => 15, 'P' => 18];
+        foreach ($widths as $letter => $width) {
+            $sheet->getColumnDimension($letter)->setWidth($width);
+        }
+
+        $sheet->setAutoFilter("A1:{$lastCol}{$lastRow}");
+        $sheet->freezePane('D2');
+
+        $filename = 'hasil-final-penilaian-' . $tahun . '.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+            $spreadsheet->disconnectWorksheets();
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    /** "2 tahun 3 bulan" dari tanggal masuk sampai hari ini ("12 hari" kalau < 1 bulan). */
+    private function lamaKerjaLabel(\Carbon\Carbon $masuk): string
+    {
+        if ($masuk->isFuture()) {
+            return '-';
+        }
+
+        $diff = $masuk->diff(now());
+        $parts = [];
+
+        if ($diff->y > 0) {
+            $parts[] = $diff->y . ' tahun';
+        }
+        if ($diff->m > 0) {
+            $parts[] = $diff->m . ' bulan';
+        }
+
+        return $parts ? implode(' ', $parts) : $diff->d . ' hari';
+    }
+
+    /**
      * Susun satu baris progress untuk pegawai ($isPejabat = false) atau
      * pejabat ($isPejabat = true). Mengandalkan withCount() dari progress().
      */

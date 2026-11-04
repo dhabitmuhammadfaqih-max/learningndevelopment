@@ -169,6 +169,12 @@
         box-shadow: 0 10px 18px -8px rgba(22, 163, 74, 0.8);
     }
 
+    /* Pemisah baris: tombol download + jumlah akun turun ke baris kedua. */
+    #hrd-page .filter-bar .filter-break {
+        flex: 0 0 100%;
+        height: 0;
+    }
+
     #hrd-page .filter-bar .pg-export svg {
         width: 16px;
         height: 16px;
@@ -345,6 +351,8 @@
 
         <button type="button" class="btn-reset-filter" onclick="resetProgressFilter()">Reset</button>
 
+        <span class="filter-break"></span>
+
         <a id="progress-export"
            class="btn-reset-filter pg-export"
            href="{{ route('admin.progress.export', ['tahun' => $tahun]) }}"
@@ -352,6 +360,16 @@
            data-tahun="{{ $tahun }}">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
             Download Excel
+        </a>
+
+        {{-- Hasil final: hanya yang sudah Selesai semua tahap (rekap HRD). --}}
+        <a id="progress-export-final"
+           class="btn-reset-filter pg-export"
+           href="{{ route('admin.progress.export-final', ['tahun' => $tahun]) }}"
+           data-base="{{ route('admin.progress.export-final') }}"
+           title="Hanya akun yang sudah selesai semua tahap">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            Download Hasil Final
         </a>
 
         <span class="filter-count" id="progress-filter-count"></span>
@@ -495,6 +513,16 @@
         if (stage.value) { params.set('posisi', stage.value); }
 
         link.href = link.dataset.base + '?' + params.toString();
+
+        // Hasil Final ikut filter yang sama, kecuali "posisi" (yang diunduh
+        // memang hanya yang sudah selesai).
+        const finalLink = document.getElementById('progress-export-final');
+
+        if (finalLink) {
+            const finalParams = new URLSearchParams(params);
+            finalParams.delete('posisi');
+            finalLink.href = finalLink.dataset.base + '?' + finalParams.toString();
+        }
     }
 
     function resetProgressFilter() {

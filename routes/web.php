@@ -527,6 +527,12 @@ Route::middleware('auth')->group(function () {
                 [HrdController::class, 'progressExport']
             )->name('progress.export');
 
+            // Download Excel "Hasil Final" - hanya akun yang sudah Selesai semua tahap.
+            Route::get(
+                '/progress/export-final',
+                [HrdController::class, 'progressExportFinal']
+            )->name('progress.export-final');
+
             Route::get(
                 '/pejabat',
                 [HrdController::class, 'officialsIndex']
