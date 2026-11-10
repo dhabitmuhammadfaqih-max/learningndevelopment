@@ -503,8 +503,6 @@
                                 <div class="flex flex-wrap gap-1.5 mt-2">
                                     @if ($employee->evaluations_count > 0)
                                         <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600">&#10003; Sudah dinilai penilai</span>
-                                    @elseif ($employee->penilaianUtamaManual())
-                                        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-600">Penilai menilai manual</span>
                                     @else
                                         <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-500">Menunggu penilaian</span>
                                     @endif
@@ -528,7 +526,7 @@
                                class="shrink-0 text-center rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold px-4 py-2.5 hover:bg-slate-200 transition">
                                 Lihat Tanggapan
                             </a>
-                        @elseif ($employee->evaluations_count > 0 || $employee->penilaianUtamaManual())
+                        @elseif ($employee->evaluations_count > 0)
                             <a href="{{ route('official.employee.tanggapan', $employee->id) }}"
                                class="shrink-0 text-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2.5 transition">
                                 Beri Tanggapan

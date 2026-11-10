@@ -57,10 +57,6 @@ class OfficialController extends Controller
         // status dapat tidak sinkron dengan penilaian yang baru saja diberikan.
         $atasanPenilaiEmployees = User::where('role', 'pegawai')
             ->where('atasan_pejabat_id', Auth::id())
-            // Dipakai penilaianUtamaManual() di view: Penilai yang menilai manual
-            // tidak akan pernah punya Evaluation di sistem, tapi Atasan Penilai
-            // tetap boleh menanggapi.
-            ->with('supervisor')
             ->withCount(['supervisorFeedbacks as supervisor_feedbacks_count' => function ($query) {
                 $query->where('supervisor_id', Auth::id())->tahunAktif();
             }])
@@ -882,10 +878,8 @@ class OfficialController extends Controller
             ->first();
 
         // Atasan penilai baru boleh memberi tanggapan setelah penilai
-        // memberikan penilaian (Evaluation) untuk pegawai ini - ATAU kalau
-        // Penilainya menilai secara manual (di luar sistem), karena
-        // Evaluation-nya memang tidak akan pernah ada.
-        $readyForTanggapan = (bool) $evaluation || $employee->penilaianUtamaManual();
+        // memberikan penilaian (Evaluation) untuk pegawai ini.
+        $readyForTanggapan = (bool) $evaluation;
 
         // Begitu pegawai yang dinilai sudah tanda tangan penilaiannya
         // sendiri, form Tanggapan Atasan dikunci (lihat juga pengecekan
@@ -988,9 +982,7 @@ class OfficialController extends Controller
             ->where('tahun', $tahunIni)
             ->first();
 
-        // Pengecualian: Penilai yang menilai secara manual tidak mengisi
-        // Evaluation di sistem, jadi Atasan Penilai tetap boleh menanggapi.
-        if (! $evaluationTahunIni && ! $employee->penilaianUtamaManual()) {
+        if (! $evaluationTahunIni) {
             return back()->with(
                 'error',
                 'Tanggapan belum bisa diberikan karena penilai belum memberikan penilaian untuk pegawai ini pada tahun ' . $tahunIni . '.'
@@ -1003,7 +995,7 @@ class OfficialController extends Controller
         // untuk tahun ini terkunci dan tidak bisa diisi/diubah lagi - baik
         // untuk mengisi pertama kali maupun mengedit tanggapan yang sudah
         // ada. Sama pola-nya seperti giveTanggapanPejabat().
-        if ($evaluationTahunIni?->employee_signature) {
+        if ($evaluationTahunIni->employee_signature) {
             return back()->with(
                 'error',
                 'Tanggapan tidak dapat diisi/diubah karena pegawai yang dinilai sudah menandatangani penilaiannya.'

@@ -93,7 +93,12 @@ class EmployeeController extends Controller
             auth::id()
         )->tahunAktif()->latest()->first();
 
-        $canRespondEvaluation = (bool) $myEvaluation && (bool) $mySupervisorFeedback;
+        // Kalau Atasan Penilai pegawai ini menilai secara MANUAL (di luar
+        // sistem), tanggapannya tidak akan pernah ada di sini - pegawai
+        // tetap boleh menanggapi begitu penilaian dari Penilai sudah ada.
+        // Lihat User::tanggapanAtasanManual().
+        $canRespondEvaluation = (bool) $myEvaluation
+            && ((bool) $mySupervisorFeedback || Auth::user()->tanggapanAtasanManual());
 
         // Pegawai lain yang secara khusus ditugaskan HRD untuk dinilai oleh
         // akun pegawai yang sedang login (users.supervisor_id menunjuk ke
@@ -354,7 +359,9 @@ class EmployeeController extends Controller
             $evaluation->employee_id
         )->where('tahun', $evaluation->tahun)->exists();
 
-        if (! $atasanPejabatSudahMenilai) {
+        // Atasan Penilai yang menilai manual tidak mengisi SupervisorFeedback
+        // di sistem - jangan menahan tanggapan pegawai untuk itu.
+        if (! $atasanPejabatSudahMenilai && ! Auth::user()->tanggapanAtasanManual()) {
             return back()->with(
                 'error',
                 'Anda belum dapat mengisi tanggapan. Penilaian dari Atasan Pejabat belum diselesaikan.'

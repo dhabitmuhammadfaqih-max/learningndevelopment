@@ -182,7 +182,11 @@
                                      class="w-40 h-[70px] object-contain border border-slate-100 rounded-lg bg-slate-50 mt-3">
                             @endif
                         @else
-                            <p class="text-sm text-slate-400">Tanggapan dari Atasan Penilai belum tersedia.</p>
+                            @if (auth()->user()->tanggapanAtasanManual())
+                                <p class="text-sm text-slate-500">Atasan Penilai Anda menilai secara manual (di luar aplikasi), jadi tidak ada tanggapan atasan di sini. Anda tetap bisa menanggapi penilaian dari Penilai.</p>
+                            @else
+                                <p class="text-sm text-slate-400">Tanggapan dari Atasan Penilai belum tersedia.</p>
+                            @endif
                         @endif
                     </div>
 
