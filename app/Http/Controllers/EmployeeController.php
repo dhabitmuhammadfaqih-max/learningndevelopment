@@ -118,25 +118,12 @@ class EmployeeController extends Controller
             ->orderBy('name')
             ->get();
 
-        // Tanggapan yang saya berikan dan sudah TERKUNCI untuk dihapus: Atasan
-        // Penilai orang yang ditanggapi sudah memberi tanggapannya (tahun aktif).
-        // Target pegawai -> SupervisorFeedback, target pejabat ->
-        // OfficialSupervisorFeedback. Lihat givenFeedbackTerkunci().
-        $targetIds = $myGivenFeedbacks->pluck('employee_id')->unique()->values();
-        $pegawaiTerkunci = SupervisorFeedback::tahunAktif()->whereIn('employee_id', $targetIds)->pluck('employee_id')->all();
-        $pejabatTerkunci = OfficialSupervisorFeedback::tahunAktif()->whereIn('official_id', $targetIds)->pluck('official_id')->all();
-
-        $lockedGivenFeedbackIds = $myGivenFeedbacks
-            ->filter(fn ($f) => $f->employee && (
-                $f->employee->role === 'pejabat'
-                    ? in_array($f->employee_id, $pejabatTerkunci)
-                    : in_array($f->employee_id, $pegawaiTerkunci)
-            ))
-            ->pluck('id')
-            ->all();
+        // Kunci Ubah/Hapus per tanggapan yang saya berikan - lihat
+        // User::lockTanggapanKorelasi() (dinilai Penilai / Atasan sudah menanggapi).
+        $givenFeedbackLock = User::lockMapForFeedbacks($myGivenFeedbacks);
 
         return view('employee.dashboard', compact(
-            'lockedGivenFeedbackIds',
+            'givenFeedbackLock',
             'employees',
             'employeeUnits',
             'korelasiTargets',
@@ -287,6 +274,13 @@ class EmployeeController extends Controller
             'feedback' => 'required|string|min:10',
         ]);
 
+        $target = $feedback->employee;
+
+        if ($target && $target->lockTanggapanKorelasi() === 'dinilai') {
+            return redirect(route('employee.dashboard') . '#tanggapan-saya-berikan')
+                ->withErrors(['feedback_edit' => 'Tanggapan untuk ' . $target->name . ' tidak bisa diubah karena Penilai sudah memberi penilaian.']);
+        }
+
         $feedback->update(['feedback' => $validated['feedback']]);
 
         return redirect(route('employee.dashboard') . '#tanggapan-saya-berikan')
@@ -294,8 +288,8 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Hapus tanggapan yang SAYA berikan. TIDAK bisa kalau Atasan Penilai
-     * orang yang ditanggapi sudah memberi tanggapannya - tahap penilaian
+     * Hapus tanggapan yang SAYA berikan. TIDAK bisa kalau Penilai sudah memberi
+     * penilaian, atau Atasan Penilai orang yang ditanggapi sudah memberi tanggapannya - tahap penilaian
      * sudah berjalan lebih jauh. Penunjukan korelasi tetap, jadi bisa
      * menanggapi ulang.
      */
@@ -305,9 +299,12 @@ class EmployeeController extends Controller
 
         $target = $feedback->employee;
 
-        if ($target && $this->givenFeedbackTerkunci($target)) {
+        $lock = $target?->lockTanggapanKorelasi();
+
+        if ($lock) {
             return redirect(route('employee.dashboard') . '#tanggapan-saya-berikan')
-                ->withErrors(['feedback_delete' => 'Tanggapan untuk ' . $target->name . ' tidak bisa dihapus karena Atasan Penilai sudah memberi tanggapan.']);
+                ->withErrors(['feedback_delete' => 'Tanggapan untuk ' . $target->name . ' tidak bisa dihapus karena '
+                    . ($lock === 'dinilai' ? 'Penilai sudah memberi penilaian.' : 'Atasan Penilai sudah memberi tanggapan.')]);
         }
 
         $feedback->delete();
@@ -325,13 +322,6 @@ class EmployeeController extends Controller
 
         return redirect(route('employee.dashboard') . '#tanggapan-saya-berikan')
             ->with('success', 'Tanggapan dihapus. Kamu bisa menanggapi ulang dari daftar rekan kerja.');
-    }
-
-    private function givenFeedbackTerkunci(User $target): bool
-    {
-        return $target->role === 'pejabat'
-            ? $target->atasanPenilaiPejabatSudahMenanggapi()
-            : $target->atasanPenilaiSudahMenanggapi();
     }
 
     private function isDuplicateFeedbackError(QueryException $e): bool

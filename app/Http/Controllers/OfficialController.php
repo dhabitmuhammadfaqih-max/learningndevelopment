@@ -36,6 +36,13 @@ class OfficialController extends Controller
             'feedback' => 'required|string|min:10',
         ]);
 
+        $target = $feedback->employee;
+
+        if ($target && $target->lockTanggapanKorelasi() === 'dinilai') {
+            return redirect(route('official.dashboard') . '#pejabat-sudah-ditanggapi')
+                ->withErrors(['feedback_edit' => 'Tanggapan untuk ' . $target->name . ' tidak bisa diubah karena Penilai sudah memberi penilaian.']);
+        }
+
         $feedback->update(['feedback' => $validated['feedback']]);
 
         return redirect(route('official.dashboard') . '#pejabat-sudah-ditanggapi')
@@ -53,9 +60,12 @@ class OfficialController extends Controller
 
         $target = $feedback->employee;
 
-        if ($target && $this->givenFeedbackTerkunci($target)) {
+        $lock = $target?->lockTanggapanKorelasi();
+
+        if ($lock) {
             return redirect(route('official.dashboard') . '#pejabat-sudah-ditanggapi')
-                ->withErrors(['feedback_delete' => 'Tanggapan untuk ' . $target->name . ' tidak bisa dihapus karena Atasan Penilai sudah memberi tanggapan.']);
+                ->withErrors(['feedback_delete' => 'Tanggapan untuk ' . $target->name . ' tidak bisa dihapus karena '
+                    . ($lock === 'dinilai' ? 'Penilai sudah memberi penilaian.' : 'Atasan Penilai sudah memberi tanggapan.')]);
         }
 
         $feedback->delete();
@@ -73,13 +83,6 @@ class OfficialController extends Controller
 
         return redirect(route('official.dashboard') . '#pejabat-sudah-ditanggapi')
             ->with('success', 'Tanggapan dihapus. Kamu bisa menanggapi ulang dari daftar korelasi.');
-    }
-
-    private function givenFeedbackTerkunci(User $target): bool
-    {
-        return $target->role === 'pejabat'
-            ? $target->atasanPenilaiPejabatSudahMenanggapi()
-            : $target->atasanPenilaiSudahMenanggapi();
     }
 
     public function index()
@@ -220,22 +223,9 @@ class OfficialController extends Controller
             ->latest()
             ->get();
 
-        // Tanggapan yang saya berikan dan sudah TERKUNCI untuk dihapus: Atasan
-        // Penilai orang yang ditanggapi sudah memberi tanggapannya (tahun aktif).
-        // Target pegawai -> SupervisorFeedback, target pejabat ->
-        // OfficialSupervisorFeedback. Lihat givenFeedbackTerkunci().
-        $targetIds = $myGivenPeerFeedbacks->pluck('employee_id')->unique()->values();
-        $pegawaiTerkunci = SupervisorFeedback::tahunAktif()->whereIn('employee_id', $targetIds)->pluck('employee_id')->all();
-        $pejabatTerkunci = OfficialSupervisorFeedback::tahunAktif()->whereIn('official_id', $targetIds)->pluck('official_id')->all();
-
-        $lockedGivenFeedbackIds = $myGivenPeerFeedbacks
-            ->filter(fn ($f) => $f->employee && (
-                $f->employee->role === 'pejabat'
-                    ? in_array($f->employee_id, $pejabatTerkunci)
-                    : in_array($f->employee_id, $pegawaiTerkunci)
-            ))
-            ->pluck('id')
-            ->all();
+        // Kunci Ubah/Hapus per tanggapan yang saya berikan - lihat
+        // User::lockTanggapanKorelasi() (dinilai Penilai / Atasan sudah menanggapi).
+        $givenFeedbackLock = User::lockMapForFeedbacks($myGivenPeerFeedbacks);
 
         // Pegawai yang SUDAH dinilai (Evaluation) oleh pejabat yang sedang
         // login — diambil dari koleksi $employees yang relasi 'evaluations'-nya
@@ -253,7 +243,7 @@ class OfficialController extends Controller
             'korelasiTargets',
             'myPeerFeedbacks',
             'myGivenPeerFeedbacks',
-            'lockedGivenFeedbackIds',
+            'givenFeedbackLock',
             'sudahDinilaiEmployees'
         ));
     }

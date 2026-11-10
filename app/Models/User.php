@@ -879,4 +879,60 @@ class User extends Authenticatable
     {
         return "Akun {$this->name} ({$this->role})";
     }
+
+    /**
+     * Kunci untuk tanggapan korelasi yang diberikan orang lain KE akun ini
+     * (tahun aktif), dipakai tombol Ubah/Hapus di dashboard pemberi tanggapan:
+     * - 'dinilai' : Penilai sudah memberi penilaian -> tidak bisa diubah maupun dihapus.
+     * - 'atasan'  : Atasan Penilai sudah menanggapi (mis. Penilai manual, jadi
+     *               tidak ada penilaian di sistem) -> tidak bisa dihapus,
+     *               isi masih boleh diubah.
+     * - null      : bebas diubah & dihapus.
+     */
+    public function lockTanggapanKorelasi(): ?string
+    {
+        $dinilai = $this->role === 'pejabat'
+            ? OfficialEvaluation::tahunAktif()->where('official_id', $this->id)->exists()
+            : Evaluation::tahunAktif()->where('employee_id', $this->id)->exists();
+
+        if ($dinilai) {
+            return 'dinilai';
+        }
+
+        $atasan = $this->role === 'pejabat'
+            ? $this->atasanPenilaiPejabatSudahMenanggapi()
+            : $this->atasanPenilaiSudahMenanggapi();
+
+        return $atasan ? 'atasan' : null;
+    }
+
+    /**
+     * Versi massal lockTanggapanKorelasi() untuk daftar Feedback (relasi
+     * employee sudah di-load): [feedback_id => 'dinilai'|'atasan'] - hanya
+     * yang terkunci yang ada di array.
+     */
+    public static function lockMapForFeedbacks($feedbacks): array
+    {
+        $feedbacks = collect($feedbacks)->filter(fn ($f) => $f->employee);
+        $ids = $feedbacks->pluck('employee_id')->unique()->values();
+
+        $dinilaiPegawai = Evaluation::tahunAktif()->whereIn('employee_id', $ids)->pluck('employee_id')->all();
+        $dinilaiPejabat = OfficialEvaluation::tahunAktif()->whereIn('official_id', $ids)->pluck('official_id')->all();
+        $atasanPegawai  = SupervisorFeedback::tahunAktif()->whereIn('employee_id', $ids)->pluck('employee_id')->all();
+        $atasanPejabat  = OfficialSupervisorFeedback::tahunAktif()->whereIn('official_id', $ids)->pluck('official_id')->all();
+
+        $map = [];
+
+        foreach ($feedbacks as $f) {
+            $isPejabat = $f->employee->role === 'pejabat';
+
+            if (in_array($f->employee_id, $isPejabat ? $dinilaiPejabat : $dinilaiPegawai)) {
+                $map[$f->id] = 'dinilai';
+            } elseif (in_array($f->employee_id, $isPejabat ? $atasanPejabat : $atasanPegawai)) {
+                $map[$f->id] = 'atasan';
+            }
+        }
+
+        return $map;
+    }
 }

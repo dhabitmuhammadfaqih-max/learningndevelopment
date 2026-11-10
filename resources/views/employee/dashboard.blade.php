@@ -638,7 +638,7 @@
 
                 <div class="space-y-4 max-h-[420px] overflow-y-auto pr-1">
                     @forelse ($myGivenFeedbacks as $feedback)
-                        @php $terkunci = in_array($feedback->id, $lockedGivenFeedbackIds ?? [], true); @endphp
+                        @php $lock = ($givenFeedbackLock ?? [])[$feedback->id] ?? null; @endphp
                         <div class="pb-4 border-b border-slate-50 last:border-b-0 last:pb-0" x-data="{ editing: false }">
                             <div class="flex items-center gap-2 mb-1">
                                 <span class="w-7 h-7 rounded-full bg-indigo-50 text-indigo-600 grid place-items-center text-[11px] font-bold shrink-0">
@@ -650,23 +650,29 @@
                                 </span>
 
                                 <div class="flex items-center gap-2 shrink-0" x-show="! editing">
-                                    <button type="button" x-on:click="editing = true"
-                                            class="text-xs font-semibold text-blue-600 hover:text-blue-700">Ubah</button>
+                                    @if ($lock !== 'dinilai')
+                                        <button type="button" x-on:click="editing = true"
+                                                class="text-xs font-semibold text-blue-600 hover:text-blue-700">Ubah</button>
+                                    @endif
 
-                                    @unless ($terkunci)
+                                    @if ($lock === null)
                                         <form method="POST" action="{{ route('employee.feedback.destroy', $feedback) }}"
                                               onsubmit="return confirm('Hapus tanggapan untuk {{ addslashes($feedback->employee->name) }}? Kamu bisa menanggapi ulang setelahnya.');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-xs font-semibold text-red-500 hover:text-red-600">Hapus</button>
                                         </form>
-                                    @endunless
+                                    @endif
                                 </div>
                             </div>
 
                             <p class="text-sm text-slate-500 pl-9" x-show="! editing">{{ $feedback->feedback }}</p>
 
-                            @if ($terkunci)
+                            @if ($lock === 'dinilai')
+                                <p class="text-[11px] text-amber-600 pl-9 mt-1" x-show="! editing">
+                                    Tidak bisa diubah atau dihapus: Penilai sudah memberi penilaian.
+                                </p>
+                            @elseif ($lock === 'atasan')
                                 <p class="text-[11px] text-amber-600 pl-9 mt-1" x-show="! editing">
                                     Tidak bisa dihapus: Atasan Penilai sudah menanggapi. Isi tanggapan masih bisa diubah.
                                 </p>
