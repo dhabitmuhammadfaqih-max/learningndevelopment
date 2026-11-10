@@ -105,7 +105,7 @@
                         </p>
                         <p class="text-[11px] text-slate-400 mt-0.5">
                             Dibuat {{ $row->generated_at?->translatedFormat('d M Y H:i') }}
-                            oleh {{ $row->generatedBy->name ?? '—' }}
+                            oleh {{ $row->generatedBy->name ?? 'sistem (otomatis)' }}
                         </p>
                         <p class="text-[11px] text-slate-400 mt-0.5">
                             Dinilai: {{ $row->sudahDipakai() ? 'sudah bertemu' : 'belum' }}

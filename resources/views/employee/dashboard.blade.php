@@ -557,7 +557,7 @@
             <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
                 <h3 class="text-sm font-bold text-slate-800 mb-2">Checklist Pertemuan &amp; Evaluasi</h3>
                 <p class="text-xs text-slate-400 mb-4">
-                    Centang setelah Anda bertemu dan mendiskusikan hasil evaluasi dengan Penilai Anda. Untuk pertemuan offline, Penilai meminta kode ke HRD, lalu kalian berdua menekan "Sudah Bertemu".
+                    Centang setelah Anda bertemu dan mendiskusikan hasil evaluasi dengan Penilai Anda. Untuk pertemuan offline, Penilai menekan Minta Kode (dibuat otomatis), lalu kalian berdua menekan "Sudah Bertemu".
                     HRD tidak dapat mencetak PDF penilaian Anda sebelum checklist ini dicentang.
                 </p>
 

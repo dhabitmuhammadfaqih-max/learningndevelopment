@@ -536,7 +536,7 @@ class SupervisorController extends Controller
 
         return back()->with(
             'success',
-            'Permintaan kode terkirim. Tunggu HRD membuat kodenya, lalu tekan "Sudah Bertemu" setelah bertemu dengan pejabat.'
+            'Kode pertemuan sudah dibuat dan tampil di dashboard Anda dan pejabat. Setelah bertemu, kalian berdua menekan "Sudah Bertemu" (kode berlaku ' . \App\Models\MeetingCode::VALID_MINUTES . ' menit).'
         );
     }
 

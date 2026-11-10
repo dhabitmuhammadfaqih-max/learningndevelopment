@@ -232,8 +232,8 @@
         {{-- Langkah 2b: Offline - lewat HRD. Status yang mungkin tampil:
              (1) belum ada permintaan -> Penilai: tombol "Minta Kode",
              pihak yang dinilai: menunggu Penilai,
-             (2) sudah diminta, menunggu HRD,
-             (3) kode sudah dibuat HRD -> tampil ke KEDUA pihak, masing-
+             (2) sudah diminta tapi kode belum tampil (jarang: baris lama),
+             (3) kode sudah dibuat otomatis -> tampil ke KEDUA pihak, masing-
              masing menekan "Sudah Bertemu". --}}
         <template x-if="method === 'kode'">
             <div>
@@ -299,9 +299,9 @@
                         </p>
                     @endif
                 @elseif ($meetingRow && $meetingRow->issuer_requested_at)
-                    {{-- Sudah diminta Penilai, kode belum dibuat HRD. --}}
+                    {{-- Sudah diminta tapi kode belum tampil (baris lama / kode kedaluwarsa). --}}
                     <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-600">
-                        Permintaan kode sudah terkirim. Menunggu HRD membuat kodenya - halaman ini akan menampilkan kodenya setelah dibuat.
+                        Kode sedang disiapkan. Muat ulang halaman ini kalau kodenya belum tampil.
                     </div>
                 @elseif ($mode === 'issuer')
                     {{-- Belum ada permintaan sama sekali. --}}
@@ -313,12 +313,12 @@
                         </button>
                     </form>
                     <p class="text-[11px] text-slate-400 mt-2 leading-relaxed">
-                        HRD akan membuat kodenya (berlaku {{ \App\Models\MeetingCode::VALID_MINUTES }} menit). Setelah bertemu, Anda dan {{ $counterpartLabel }} sama-sama menekan "Sudah Bertemu".
+                        Kode dibuat otomatis begitu Anda menekan tombol ini (berlaku {{ \App\Models\MeetingCode::VALID_MINUTES }} menit). Setelah bertemu, Anda dan {{ $counterpartLabel }} sama-sama menekan "Sudah Bertemu".
                     </p>
                 @else
                     {{-- Pihak yang dinilai: tidak meminta apa-apa, cukup menunggu. --}}
                     <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
-                        Menunggu {{ $counterpartLabel }} meminta kode ke HRD. Kodenya akan tampil di sini setelah HRD membuatnya.
+                        Menunggu {{ $counterpartLabel }} menekan "Minta Kode". Kodenya akan langsung tampil di sini.
                     </div>
                 @endif
             </div>

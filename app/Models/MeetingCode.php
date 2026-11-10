@@ -12,16 +12,16 @@ use Illuminate\Validation\ValidationException;
  * Kode pertemuan sekali-pakai - bukti checklist "sudah bertemu &
  * evaluasi" metode OFFLINE, menggantikan selfie kamera.
  *
- * ALUR (lewat HRD):
+ * ALUR (OTOMATIS, tanpa HRD):
  * 1. Hanya PENILAI/ATASAN ($issuer) yang menekan "Minta Kode" di
  *    dashboard-nya - lihat self::request(). Pihak yang dinilai
  *    ($subject) tidak meminta.
- * 2. Permintaan langsung muncul di halaman "Permintaan Kode" milik
- *    HRD - lihat self::scopeSiapDigenerate() &
- *    HrdController::meetingCodeRequests().
- * 3. HRD menekan "Buat Kode" - self::generate() mengisi kode & masa
- *    berlaku singkat (self::VALID_MINUTES). Kode tampil di dashboard
- *    KEDUA pihak.
+ * 2. Kode LANGSUNG dibuat otomatis saat permintaan itu (self::issueCode(),
+ *    generated_by = null) dengan masa berlaku singkat
+ *    (self::VALID_MINUTES). Kode tampil di dashboard KEDUA pihak.
+ *    (Jalur lama - HRD menekan "Buat Kode" lewat self::generate() -
+ *    masih ada untuk baris lama yang sempat menggantung, tapi tidak
+ *    lagi dipakai alur normal.)
  * 4. KEDUA pihak menekan "Sudah Bertemu" (urutan bebas, selama kode
  *    belum kedaluwarsa):
  *    - pihak yang dinilai -> self::redeem() (used_at/used_by),
@@ -31,8 +31,8 @@ use Illuminate\Validation\ValidationException;
  *    Tiap pihak hanya mencentang checklist miliknya, jadi HRD baru
  *    bisa tanda tangan setelah keduanya menekan tombol.
  *
- * Yang menjamin pertemuan itu sungguhan adalah verifikasi HRD sebelum
- * membuat kode, bukan kerahasiaan kodenya.
+ * Catatan: karena kode dibuat otomatis, tidak ada lagi verifikasi HRD
+ * sebelum kode keluar - kodenya sendiri bukan jaminan pertemuan.
  */
 class MeetingCode extends Model
 {
@@ -213,6 +213,13 @@ class MeetingCode extends Model
             $row->update(['issuer_requested_at' => now(), 'issuer_id' => $issuer->id]);
         }
 
+        $row = $row->fresh();
+
+        // Kode dibuat OTOMATIS saat itu juga - tidak menunggu HRD.
+        if ($row->siapDigenerate()) {
+            $row = self::issueCode($row, null);
+        }
+
         return $row->fresh();
     }
 
@@ -242,6 +249,17 @@ class MeetingCode extends Model
             ]);
         }
 
+        return self::issueCode($row, $hrd->id);
+    }
+
+    /**
+     * Mengisi kode & masa berlaku pada $row. $byId = id HRD kalau dibuat
+     * manual lewat generate(), null kalau dibuat otomatis oleh sistem.
+     *
+     * @throws ValidationException
+     */
+    private static function issueCode(self $row, ?int $byId): self
+    {
         self::where('subject_id', $row->subject_id)
             ->where('context', $row->context)
             ->where('tahun', $row->tahun)
@@ -264,7 +282,7 @@ class MeetingCode extends Model
             $row->update([
                 'code'         => $code,
                 'expires_at'   => now()->addMinutes(self::VALID_MINUTES),
-                'generated_by' => $hrd->id,
+                'generated_by' => $byId,
                 'generated_at' => now(),
             ]);
 
@@ -328,13 +346,13 @@ class MeetingCode extends Model
 
         if ($record->sudahKedaluwarsa()) {
             throw ValidationException::withMessages([
-                'meeting_code' => 'Kode pertemuan sudah kedaluwarsa (berlaku ' . self::VALID_MINUTES . ' menit). Minta kode baru ke HRD.',
+                'meeting_code' => 'Kode pertemuan sudah kedaluwarsa (berlaku ' . self::VALID_MINUTES . ' menit). Tekan "Minta Kode" lagi untuk mendapat kode baru.',
             ]);
         }
 
         if ($record->sudahDipakai() && (int) $record->used_by !== $redeemer->id) {
             throw ValidationException::withMessages([
-                'meeting_code' => 'Kode pertemuan sudah pernah dipakai. Minta kode baru ke HRD.',
+                'meeting_code' => 'Kode pertemuan sudah pernah dipakai. Tekan "Minta Kode" lagi untuk mendapat kode baru.',
             ]);
         }
 
@@ -368,13 +386,13 @@ class MeetingCode extends Model
 
         if (! $row) {
             throw ValidationException::withMessages([
-                'meeting_code' => 'Belum ada kode pertemuan dari HRD. Tekan "Minta Kode" dan tunggu HRD membuat kodenya.',
+                'meeting_code' => 'Belum ada kode pertemuan. Tekan "Minta Kode" terlebih dulu.',
             ]);
         }
 
         if ($row->sudahKedaluwarsa()) {
             throw ValidationException::withMessages([
-                'meeting_code' => 'Kode pertemuan sudah kedaluwarsa (berlaku ' . self::VALID_MINUTES . ' menit). Minta kode baru ke HRD.',
+                'meeting_code' => 'Kode pertemuan sudah kedaluwarsa (berlaku ' . self::VALID_MINUTES . ' menit). Tekan "Minta Kode" lagi untuk mendapat kode baru.',
             ]);
         }
 

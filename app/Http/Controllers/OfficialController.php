@@ -1605,7 +1605,7 @@ class OfficialController extends Controller
 
         return back()->with(
             'success',
-            'Permintaan kode terkirim. Tunggu HRD membuat kodenya, lalu tekan "Sudah Bertemu" setelah bertemu dengan pegawai.'
+            'Kode pertemuan sudah dibuat dan tampil di dashboard Anda dan pegawai. Setelah bertemu, kalian berdua menekan "Sudah Bertemu" (kode berlaku ' . \App\Models\MeetingCode::VALID_MINUTES . ' menit).'
         );
     }
 
