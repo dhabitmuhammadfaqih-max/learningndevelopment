@@ -130,6 +130,8 @@
                             Rp {{ number_format($evaluation->kenaikan_gaji_amount, 0, ',', '.') }}
                         </p>
                     @endif
+                @elseif ($employee->penilaianUtamaManual())
+                    <p class="text-sm text-slate-500">Penilai pegawai ini menilai secara manual (di luar sistem), jadi tidak ada penilaian di aplikasi. Anda tetap bisa memberi tanggapan di bawah.</p>
                 @else
                     <p class="text-sm text-slate-400">Belum ada penilaian pejabat.</p>
                 @endif
