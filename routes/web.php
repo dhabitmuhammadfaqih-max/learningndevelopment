@@ -232,6 +232,17 @@ Route::middleware('auth')->group(function () {
         Route::post('/tanggapan', [OfficialController::class, 'feedback'])
             ->name('feedback');
 
+        // Ubah / hapus tanggapan korelasi yang SAYA berikan. Hapus ditolak
+        // kalau Atasan Penilai target sudah menanggapi (lihat
+        // OfficialController::destroyGivenFeedback()).
+        Route::put('/tanggapan/{feedback}', [OfficialController::class, 'updateGivenFeedback'])
+            ->whereNumber('feedback')
+            ->name('feedback.update');
+
+        Route::delete('/tanggapan/{feedback}', [OfficialController::class, 'destroyGivenFeedback'])
+            ->whereNumber('feedback')
+            ->name('feedback.destroy');
+
         Route::put('/pegawai/{id}', [OfficialController::class, 'updateEmployee'])
             ->name('employee.update');
 

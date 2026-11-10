@@ -645,6 +645,9 @@
                                     {{ mb_substr($feedback->employee->name, 0, 1) }}
                                 </span>
                                 <span class="text-sm font-semibold text-slate-700 flex-1 min-w-0 truncate">{{ $feedback->employee->name }}</span>
+                                <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full {{ $feedback->employee->role === 'pejabat' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600' }}">
+                                    {{ $feedback->employee->role === 'pejabat' ? 'Pejabat' : 'Pegawai' }}
+                                </span>
 
                                 <div class="flex items-center gap-2 shrink-0" x-show="! editing">
                                     <button type="button" x-on:click="editing = true"

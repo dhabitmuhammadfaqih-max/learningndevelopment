@@ -24,6 +24,64 @@ class OfficialController extends Controller
     use HandlesChecklistEvidence;
     use ManagesKorelasi;
 
+    /**
+     * Ubah isi tanggapan korelasi yang SAYA berikan (ke pegawai atau pejabat).
+     * Boleh selama tanggapan itu milik akun ini.
+     */
+    public function updateGivenFeedback(Request $request, Feedback $feedback)
+    {
+        abort_unless((int) $feedback->reviewer_id === (int) Auth::id(), 403);
+
+        $validated = $request->validate([
+            'feedback' => 'required|string|min:10',
+        ]);
+
+        $feedback->update(['feedback' => $validated['feedback']]);
+
+        return redirect(route('official.dashboard') . '#pejabat-sudah-ditanggapi')
+            ->with('success', 'Tanggapan berhasil diubah.');
+    }
+
+    /**
+     * Hapus tanggapan korelasi yang SAYA berikan. TIDAK bisa kalau Atasan
+     * Penilai orang yang ditanggapi sudah memberi tanggapannya. Penunjukan
+     * korelasi tetap, jadi bisa menanggapi ulang.
+     */
+    public function destroyGivenFeedback(Feedback $feedback)
+    {
+        abort_unless((int) $feedback->reviewer_id === (int) Auth::id(), 403);
+
+        $target = $feedback->employee;
+
+        if ($target && $this->givenFeedbackTerkunci($target)) {
+            return redirect(route('official.dashboard') . '#pejabat-sudah-ditanggapi')
+                ->withErrors(['feedback_delete' => 'Tanggapan untuk ' . $target->name . ' tidak bisa dihapus karena Atasan Penilai sudah memberi tanggapan.']);
+        }
+
+        $feedback->delete();
+
+        // Tanggapan berkurang -> status "siap dinilai" target bisa gugur; hapus log
+        // notifikasinya supaya dikirim ulang saat syaratnya terpenuhi lagi.
+        if ($target) {
+            \App\Models\FcmNotificationLog::where('employee_id', $target->id)
+                ->whereIn('notification_type', [
+                    \App\Models\FcmNotificationLog::TYPE_SIAP_DINILAI_PENILAI,
+                    \App\Models\FcmNotificationLog::TYPE_SIAP_DINILAI_PENILAI_PEJABAT,
+                ])
+                ->delete();
+        }
+
+        return redirect(route('official.dashboard') . '#pejabat-sudah-ditanggapi')
+            ->with('success', 'Tanggapan dihapus. Kamu bisa menanggapi ulang dari daftar korelasi.');
+    }
+
+    private function givenFeedbackTerkunci(User $target): bool
+    {
+        return $target->role === 'pejabat'
+            ? $target->atasanPenilaiPejabatSudahMenanggapi()
+            : $target->atasanPenilaiSudahMenanggapi();
+    }
+
     public function index()
     {
         $employees = $this->scopedEmployeesQuery()
@@ -162,6 +220,23 @@ class OfficialController extends Controller
             ->latest()
             ->get();
 
+        // Tanggapan yang saya berikan dan sudah TERKUNCI untuk dihapus: Atasan
+        // Penilai orang yang ditanggapi sudah memberi tanggapannya (tahun aktif).
+        // Target pegawai -> SupervisorFeedback, target pejabat ->
+        // OfficialSupervisorFeedback. Lihat givenFeedbackTerkunci().
+        $targetIds = $myGivenPeerFeedbacks->pluck('employee_id')->unique()->values();
+        $pegawaiTerkunci = SupervisorFeedback::tahunAktif()->whereIn('employee_id', $targetIds)->pluck('employee_id')->all();
+        $pejabatTerkunci = OfficialSupervisorFeedback::tahunAktif()->whereIn('official_id', $targetIds)->pluck('official_id')->all();
+
+        $lockedGivenFeedbackIds = $myGivenPeerFeedbacks
+            ->filter(fn ($f) => $f->employee && (
+                $f->employee->role === 'pejabat'
+                    ? in_array($f->employee_id, $pejabatTerkunci)
+                    : in_array($f->employee_id, $pegawaiTerkunci)
+            ))
+            ->pluck('id')
+            ->all();
+
         // Pegawai yang SUDAH dinilai (Evaluation) oleh pejabat yang sedang
         // login — diambil dari koleksi $employees yang relasi 'evaluations'-nya
         // sudah difilter official_id = Auth::id() di query di atas.
@@ -178,6 +253,7 @@ class OfficialController extends Controller
             'korelasiTargets',
             'myPeerFeedbacks',
             'myGivenPeerFeedbacks',
+            'lockedGivenFeedbackIds',
             'sudahDinilaiEmployees'
         ));
     }

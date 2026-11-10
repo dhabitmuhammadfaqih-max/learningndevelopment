@@ -123,7 +123,7 @@
         <a href="#beri-tanggapan" class="shrink-0 text-xs font-semibold text-blue-600 bg-white border border-slate-100 shadow-sm rounded-full px-4 py-2 hover:bg-blue-50 transition">Beri Tanggapan</a>
         <a href="#tanggapan-untuk-saya" class="shrink-0 text-xs font-semibold text-blue-600 bg-white border border-slate-100 shadow-sm rounded-full px-4 py-2 hover:bg-blue-50 transition">Tanggapan Untuk Saya</a>
         <a href="#pegawai-sudah-dinilai" class="shrink-0 text-xs font-semibold text-emerald-600 bg-white border border-slate-100 shadow-sm rounded-full px-4 py-2 hover:bg-emerald-50 transition">Pegawai Sudah Saya Nilai</a>
-        <a href="#pejabat-sudah-ditanggapi" class="shrink-0 text-xs font-semibold text-indigo-600 bg-white border border-slate-100 shadow-sm rounded-full px-4 py-2 hover:bg-indigo-50 transition">Pejabat Sudah Saya Tanggapi</a>
+        <a href="#pejabat-sudah-ditanggapi" class="shrink-0 text-xs font-semibold text-indigo-600 bg-white border border-slate-100 shadow-sm rounded-full px-4 py-2 hover:bg-indigo-50 transition">Pegawai / Pejabat Sudah Saya Tanggapi</a>
     </div>
 
     {{-- Pencarian nama pegawai & pejabat --}}
@@ -797,14 +797,52 @@
 
                 <div class="space-y-4 max-h-[420px] overflow-y-auto pr-1" id="list-pejabat-sudah-ditanggapi">
                     @forelse ($myGivenPeerFeedbacks as $feedback)
-                        <div class="dashboard-searchable pb-4 border-b border-slate-50 last:border-b-0 last:pb-0" data-name="{{ mb_strtolower($feedback->employee->name) }}">
+                        @php $terkunci = in_array($feedback->id, $lockedGivenFeedbackIds ?? [], true); @endphp
+                        <div class="dashboard-searchable pb-4 border-b border-slate-50 last:border-b-0 last:pb-0"
+                             data-name="{{ mb_strtolower($feedback->employee->name) }}"
+                             x-data="{ editing: false }">
                             <div class="flex items-center gap-2 mb-1">
                                 <span class="w-7 h-7 rounded-full bg-indigo-50 text-indigo-600 grid place-items-center text-[11px] font-bold shrink-0">
                                     {{ mb_substr($feedback->employee->name, 0, 1) }}
                                 </span>
-                                <span class="text-sm font-semibold text-slate-700">{{ $feedback->employee->name }}</span>
+                                <span class="text-sm font-semibold text-slate-700 min-w-0 truncate">{{ $feedback->employee->name }}</span>
+                                <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full {{ $feedback->employee->role === 'pejabat' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600' }}">
+                                    {{ $feedback->employee->role === 'pejabat' ? 'Pejabat' : 'Pegawai' }}
+                                </span>
+
+                                <div class="ml-auto flex items-center gap-2 shrink-0" x-show="! editing">
+                                    <button type="button" x-on:click="editing = true"
+                                            class="text-xs font-semibold text-blue-600 hover:text-blue-700">Ubah</button>
+
+                                    @unless ($terkunci)
+                                        <form method="POST" action="{{ route('official.feedback.destroy', $feedback) }}"
+                                              onsubmit="return confirm('Hapus tanggapan untuk {{ addslashes($feedback->employee->name) }}? Kamu bisa menanggapi ulang setelahnya.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-xs font-semibold text-red-500 hover:text-red-600">Hapus</button>
+                                        </form>
+                                    @endunless
+                                </div>
                             </div>
-                            <p class="text-sm text-slate-500 pl-9">{{ $feedback->feedback }}</p>
+
+                            <p class="text-sm text-slate-500 pl-9" x-show="! editing">{{ $feedback->feedback }}</p>
+
+                            @if ($terkunci)
+                                <p class="text-[11px] text-amber-600 pl-9 mt-1" x-show="! editing">
+                                    Tidak bisa dihapus: Atasan Penilai sudah menanggapi. Isi tanggapan masih bisa diubah.
+                                </p>
+                            @endif
+
+                            <form method="POST" action="{{ route('official.feedback.update', $feedback) }}" class="pl-9 mt-1" x-show="editing" x-cloak>
+                                @csrf
+                                @method('PUT')
+                                <textarea name="feedback" rows="3" required minlength="10"
+                                          class="w-full rounded-xl border-slate-200 text-sm focus:border-blue-500 focus:ring-blue-500">{{ $feedback->feedback }}</textarea>
+                                <div class="flex gap-2 mt-2">
+                                    <button type="submit" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700">Simpan</button>
+                                    <button type="button" x-on:click="editing = false" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50">Batal</button>
+                                </div>
+                            </form>
                         </div>
                     @empty
                         <p class="text-sm text-slate-400">Anda belum memberi tanggapan ke pegawai/pejabat lain.</p>
