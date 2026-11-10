@@ -96,7 +96,7 @@
                 </div>
 
                 <p class="text-[11px] text-white/45">
-                    &copy; {{ date('Y') }} PT Dagsap Endura Eatore &mdash; Divisi HRD &amp; GA
+                    &copy; {{ date('Y') }} PT Dagsap Endura Eatore &mdash; Departemen HRD &amp; GA
                 </p>
             </div>
         </div>
