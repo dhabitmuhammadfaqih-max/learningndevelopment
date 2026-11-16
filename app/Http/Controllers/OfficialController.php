@@ -1218,6 +1218,11 @@ class OfficialController extends Controller
             abort(403, 'Anda bukan Atasan Penilai yang ditugaskan untuk pejabat ini.');
         }
 
+        // Tanggapan korelasi yang diterima pejabat ini (dari pegawai maupun
+        // pejabat lain) - ditampilkan sebagai bahan pertimbangan Atasan Penilai,
+        // sama seperti di halaman tanggapan pegawai.
+        $feedbacks = Feedback::where('employee_id', $id)->with('reviewer')->get();
+
         // Dibatasi ke tahun berjalan: penilaian & tanggapan yang relevan
         // untuk siklus saat ini, bukan histori tahun-tahun sebelumnya.
         $officialEvaluation = OfficialEvaluation::where('official_id', $id)
@@ -1241,6 +1246,7 @@ class OfficialController extends Controller
 
         return view('official.tanggapan-pejabat', compact(
             'official',
+            'feedbacks',
             'officialEvaluation',
             'officialSupervisorFeedback',
             'readyForTanggapan',

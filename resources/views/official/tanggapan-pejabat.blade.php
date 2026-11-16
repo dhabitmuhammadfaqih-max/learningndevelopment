@@ -135,6 +135,27 @@
                 @endif
             </div>
 
+            {{-- Tanggapan Korelasi (diterima pejabat ini) --}}
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7">
+                <h3 class="text-lg font-bold text-slate-800 mb-5">Tanggapan Korelasi</h3>
+
+                @forelse ($feedbacks as $feedback)
+                    <div class="border-b border-slate-100 last:border-b-0 py-3 first:pt-0">
+                        <p class="font-semibold text-slate-700 text-sm">
+                            {{ $feedback->reviewer->name ?? '(akun sudah dihapus)' }}
+                            @if ($feedback->reviewer)
+                                <span class="ml-1 text-[10px] font-semibold px-2 py-0.5 rounded-full {{ $feedback->reviewer->role === 'pejabat' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600' }}">
+                                    {{ $feedback->reviewer->role === 'pejabat' ? 'Pejabat' : 'Pegawai' }}
+                                </span>
+                            @endif
+                        </p>
+                        <p class="text-sm text-slate-500 mt-0.5">{{ $feedback->feedback }}</p>
+                    </div>
+                @empty
+                    <p class="text-sm text-slate-400">Belum ada tanggapan.</p>
+                @endforelse
+            </div>
+
             {{-- Tanggapan Saya (Atasan Penilai) --}}
             <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7">
                 <h3 class="text-lg font-bold text-slate-800 mb-5">Tanggapan Saya (Atasan Penilai)</h3>
