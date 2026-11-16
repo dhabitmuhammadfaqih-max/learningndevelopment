@@ -659,27 +659,50 @@
     $pdfReady = $korelasiOk && $penilaianUtamaOk && $atasanOk && $checklistOk && $employeeResponseOk;
 @endphp
 
+@php
+    $pdfItems = [
+        [
+            'key'    => 'korelasi',
+            'label'  => $employee->is_spg ? 'Tanggapan korelasi (opsional untuk SPG)' : 'Minimal 3 tanggapan korelasi',
+            'ok'     => $korelasiOk,
+            'detail' => $feedbacks->count() . ' tanggapan masuk',
+        ],
+        [
+            'key'    => 'penilaian',
+            'label'  => 'Penilaian dari Penilai',
+            'ok'     => (bool) $penilaianUtamaOk,
+            'detail' => (! $evaluation && $employee->penilaianUtamaManual()) ? 'Dinilai manual di luar aplikasi' : null,
+        ],
+        [
+            'key'    => 'tanggapan_pegawai',
+            'label'  => 'Tanggapan pegawai atas penilaiannya sendiri',
+            'ok'     => (bool) $employeeResponseOk,
+            'detail' => null,
+        ],
+        [
+            'key'    => 'tanggapan_atasan',
+            'label'  => 'Tanggapan atasan',
+            'ok'     => (bool) $atasanOk,
+            'detail' => (! $atasanEvaluation && ! $atasanFeedback && $employee->tanggapanAtasanManual()) ? 'Diisi manual di luar aplikasi' : null,
+        ],
+        [
+            'key'    => 'checklist',
+            'label'  => 'Checklist pertemuan & evaluasi (pegawai & penilai)',
+            'ok'     => (bool) $checklistOk,
+            'detail' => ($employee->pegawaiSudahKonfirmasiPertemuan($tahun) ? 'Pegawai sudah centang' : 'Pegawai belum centang')
+                . ', '
+                . ($employee->penilaiSudahKonfirmasiPertemuan($tahun) ? 'penilai sudah centang' : 'penilai belum centang'),
+        ],
+    ];
+@endphp
+
 <div class="card pdf-card">
-    @if($pdfReady)
-        <a href="{{ route('admin.pdf', ['id' => $employee->id, 'tahun' => $tahun]) }}">
-            <button type="button">&#128196; Generate PDF Penilaian</button>
-        </a>
-    @else
-        <div class="warning">
-            PDF belum tersedia. Pastikan
-            @if(! $employee->is_spg)
-                minimal 3 tanggapan korelasi,
-            @endif
-            penilaian pejabat, tanggapan atasan,
-            @if(! $employeeResponseOk)
-                tanggapan pegawai atas penilaiannya sendiri,
-            @endif
-            @if(! $checklistOk)
-                dan checklist pertemuan &amp; evaluasi (pegawai &amp; penilai)
-            @endif
-            sudah tersedia.
-        </div>
-    @endif
+    @include('partials.pdf-checklist-hrd', [
+        'employee' => $employee,
+        'tahun'    => $tahun,
+        'items'    => $pdfItems,
+        'ready'    => $pdfReady,
+    ])
 </div>
 
 @elseif($employee->role === 'pejabat')
@@ -903,28 +926,50 @@
     $pdfReadyPejabat = $korelasiOkPejabat && $penilaianAtasanPejabatOk && $checklistOkPejabat && $hrdSignedPejabat && $employeeResponseOkPejabat;
 @endphp
 
+@php
+    $pdfItemsPejabat = [
+        [
+            'key'    => 'korelasi',
+            'label'  => 'Minimal ' . \App\Models\User::MIN_TANGGAPAN_KORELASI . ' tanggapan korelasi',
+            'ok'     => (bool) $korelasiOkPejabat,
+            'detail' => $feedbacks->count() . ' tanggapan masuk',
+        ],
+        [
+            'key'    => 'penilaian',
+            'label'  => 'Penilaian atasan pejabat',
+            'ok'     => (bool) $penilaianAtasanPejabatOk,
+            'detail' => (! $officialEvaluation && $employee->tanggapanPenilaiPejabatManual()) ? 'Dinilai manual di luar aplikasi' : null,
+        ],
+        [
+            'key'    => 'tanggapan_pejabat',
+            'label'  => 'Tanggapan pejabat atas penilaiannya sendiri',
+            'ok'     => (bool) $employeeResponseOkPejabat,
+            'detail' => null,
+        ],
+        [
+            'key'    => 'checklist',
+            'label'  => 'Checklist pertemuan & evaluasi (pejabat & atasan)',
+            'ok'     => (bool) $checklistOkPejabat,
+            'detail' => ($employee->pejabatSudahKonfirmasiPertemuan($tahun) ? 'Pejabat sudah centang' : 'Pejabat belum centang')
+                . ', '
+                . ($employee->atasanSudahKonfirmasiPertemuan($tahun) ? 'atasan sudah centang' : 'atasan belum centang'),
+        ],
+        [
+            'key'    => 'ttd_hrd',
+            'label'  => 'Tanda tangan HRD',
+            'ok'     => (bool) $hrdSignedPejabat,
+            'detail' => $hrdSignedPejabat ? 'Sudah tanda tangan' : 'Belum tanda tangan',
+        ],
+    ];
+@endphp
+
 <div class="card pdf-card">
-    @if($pdfReadyPejabat)
-        <a href="{{ route('admin.pdf', ['id' => $employee->id, 'tahun' => $tahun]) }}">
-            <button type="button">&#128196; Generate PDF Penilaian</button>
-        </a>
-    @else
-        <div class="warning">
-            PDF belum tersedia. Pastikan minimal
-            {{ \App\Models\User::MIN_TANGGAPAN_KORELASI }}
-            tanggapan korelasi dan penilaian atasan pejabat sudah tersedia,
-            @if(! $checklistOkPejabat)
-                checklist pertemuan pejabat & atasan sudah dicentang
-                ({{ $employee->pejabatSudahKonfirmasiPertemuan($tahun) ? 'pejabat sudah centang' : 'pejabat belum centang' }},
-                {{ $employee->atasanSudahKonfirmasiPertemuan($tahun) ? 'atasan sudah centang' : 'atasan belum centang' }}),
-            @endif
-            @if(! $employeeResponseOkPejabat)
-                tanggapan pejabat atas penilaiannya sendiri sudah diisi,
-            @endif
-            dan HRD sudah menandatangani penilaian ini
-            ({{ $hrdSignedPejabat ? 'sudah' : 'belum' }} tanda tangan).
-        </div>
-    @endif
+    @include('partials.pdf-checklist-hrd', [
+        'employee' => $employee,
+        'tahun'    => $tahun,
+        'items'    => $pdfItemsPejabat,
+        'ready'    => $pdfReadyPejabat,
+    ])
 </div>
 
 @else

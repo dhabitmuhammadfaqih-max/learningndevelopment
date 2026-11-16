@@ -2877,24 +2877,54 @@ class HrdController extends Controller
         );
     }
 
+    /**
+     * Syarat PDF yang boleh dilewati lewat "Force Download" di halaman
+     * detail HRD (checklist syarat PDF). Hanya aktif kalau request membawa
+     * force=1, dan hanya kunci yang ada di whitelist ini yang dipakai.
+     */
+    private function forceBypass(Request $request): array
+    {
+        if (! $request->boolean('force')) {
+            return [];
+        }
+
+        $allowed = [
+            'korelasi',
+            'penilaian',
+            'tanggapan_pegawai',
+            'tanggapan_atasan',
+            'tanggapan_pejabat',
+            'checklist',
+            'ttd_hrd',
+        ];
+
+        return array_values(array_intersect($allowed, (array) $request->input('bypass', [])));
+    }
+
     public function pdf(Request $request, $id)
     {
         $employee = User::findOrFail($id);
         $tahun = $this->selectedTahun($request);
+
+        // "Force download": HRD boleh melewati syarat tertentu yang belum
+        // terpenuhi (dicentang satu per satu di checklist halaman detail).
+        // Syarat yang tidak dicentang tetap dicek seperti biasa, dan setiap
+        // force download tercatat di audit log. Lihat forceBypass().
+        $bypass = $this->forceBypass($request);
 
         // Penilaian pejabat memakai alur & tabel yang berbeda
         // (OfficialEvaluation, bukan Evaluation/SupervisorFeedback),
         // jadi PDF-nya dibuat lewat method terpisah di bawah supaya
         // tidak nyampur dengan logika PDF pegawai selanjutnya di sini.
         if ($employee->role === 'pejabat') {
-            return $this->officialPdf($employee, $tahun);
+            return $this->officialPdf($employee, $tahun, $bypass);
         }
 
         $feedbacks = Feedback::where('employee_id', $id)
             ->with('reviewer')
             ->get();
 
-        if (!$employee->is_spg && $feedbacks->count() < 3) {
+        if (!$employee->is_spg && $feedbacks->count() < 3 && ! in_array('korelasi', $bypass, true)) {
             return back()->with(
                 'error',
                 'PDF belum dapat dibuat. Minimal 3 tanggapan korelasi diperlukan.'
@@ -2915,7 +2945,7 @@ class HrdController extends Controller
         // ini menilai secara manual (lihat User::menilaiSecaraManual() &
         // penilaianUtamaManual()), HRD tetap boleh cetak PDF walau belum
         // ada Evaluation dari Penilai lewat sistem.
-        if (!$evaluation && !$employee->penilaianUtamaManual()) {
+        if (!$evaluation && !$employee->penilaianUtamaManual() && ! in_array('penilaian', $bypass, true)) {
             return back()->with(
                 'error',
                 'Penilaian pejabat belum tersedia.'
@@ -2928,7 +2958,7 @@ class HrdController extends Controller
         // $evaluation tidak ada (mode manual, dinilai di luar aplikasi),
         // tidak ada baris untuk ditanggapi lewat sistem, jadi syarat ini
         // dilewati - sama pola bypass-nya dengan penilaianUtamaManual().
-        if ($evaluation && empty($evaluation->employee_response)) {
+        if ($evaluation && empty($evaluation->employee_response) && ! in_array('tanggapan_pegawai', $bypass, true)) {
             return back()->with(
                 'error',
                 'PDF belum dapat dicetak. Pegawai belum memberikan tanggapan atas penilaiannya sendiri.'
@@ -2963,7 +2993,7 @@ class HrdController extends Controller
         // cetak PDF walau atasan belum mengisi tanggapannya lewat sistem -
         // atasan akan mengisinya secara manual di luar aplikasi. Lihat
         // User::tanggapanAtasanManual().
-        if (!$atasanEvaluation && !$atasanFeedback && !$employee->tanggapanAtasanManual()) {
+        if (!$atasanEvaluation && !$atasanFeedback && !$employee->tanggapanAtasanManual() && ! in_array('tanggapan_atasan', $bypass, true)) {
             return back()->with(
                 'error',
                 'Tanggapan atasan belum tersedia.'
@@ -2974,7 +3004,7 @@ class HrdController extends Controller
         // harus sama-sama sudah dicentang sebelum PDF boleh dicetak -
         // lihat EmployeeController::toggleChecklistPertemuan() &
         // OfficialController::toggleChecklistPertemuanPegawai().
-        if (! $employee->checklistPertemuanLengkap($tahun)) {
+        if (! $employee->checklistPertemuanLengkap($tahun) && ! in_array('checklist', $bypass, true)) {
             $pesan = 'PDF belum dapat dicetak. Checklist pertemuan & evaluasi belum lengkap ('
                 . ($employee->pegawaiSudahKonfirmasiPertemuan($tahun) ? 'pegawai sudah centang' : 'pegawai belum centang')
                 . ', '
@@ -3030,8 +3060,9 @@ class HrdController extends Controller
 
         AuditLogger::log(
             AuditLog::EVENT_PDF,
-            "Mengunduh PDF penilaian {$employee->name} (tahun {$tahun})",
-            ['subject' => $employee, 'meta' => ['tahun' => $tahun]]
+            "Mengunduh PDF penilaian {$employee->name} (tahun {$tahun})"
+                . ($bypass ? ' [FORCE: ' . implode(', ', $bypass) . ']' : ''),
+            ['subject' => $employee, 'meta' => ['tahun' => $tahun, 'force_bypass' => $bypass]]
         );
 
         return $pdf->download(
@@ -3047,13 +3078,13 @@ class HrdController extends Controller
      * tanggapan pejabat -> pdf), tapi sumbernya OfficialEvaluation,
      * bukan Evaluation/SupervisorFeedback, jadi dipisah di sini.
      */
-    private function officialPdf(User $pejabat, ?int $tahun = null)
+    private function officialPdf(User $pejabat, ?int $tahun = null, array $bypass = [])
     {
         $feedbacks = Feedback::where('employee_id', $pejabat->id)
             ->with('reviewer')
             ->get();
 
-        if ($feedbacks->count() < User::MIN_TANGGAPAN_KORELASI) {
+        if ($feedbacks->count() < User::MIN_TANGGAPAN_KORELASI && ! in_array('korelasi', $bypass, true)) {
             return back()->with(
                 'error',
                 'PDF belum dapat dibuat. Minimal ' . User::MIN_TANGGAPAN_KORELASI . ' tanggapan korelasi diperlukan.'
@@ -3076,7 +3107,7 @@ class HrdController extends Controller
         // Penilai belum mengisi penilaiannya lewat sistem - penilai akan
         // mengisinya secara manual di luar aplikasi. Lihat
         // User::tanggapanPenilaiPejabatManual().
-        if (! $evaluation && ! $pejabat->tanggapanPenilaiPejabatManual()) {
+        if (! $evaluation && ! $pejabat->tanggapanPenilaiPejabatManual() && ! in_array('penilaian', $bypass, true)) {
             return back()->with(
                 'error',
                 'Penilaian atasan pejabat belum tersedia.'
@@ -3092,7 +3123,7 @@ class HrdController extends Controller
         // tanggapanPenilaiPejabatManual()) - walau baris OfficialEvaluation-
         // nya sudah ada, pejabat tidak wajib menanggapi lewat sistem kalau
         // seluruh alur persetujuannya berjalan manual di luar aplikasi.
-        if ($evaluation && empty($evaluation->employee_response) && ! $pejabat->tanggapanPenilaiPejabatManual()) {
+        if ($evaluation && empty($evaluation->employee_response) && ! $pejabat->tanggapanPenilaiPejabatManual() && ! in_array('tanggapan_pejabat', $bypass, true)) {
             return back()->with(
                 'error',
                 'PDF belum dapat dicetak. Pejabat belum memberikan tanggapan atas penilaiannya sendiri.'
@@ -3104,7 +3135,7 @@ class HrdController extends Controller
         // versi pejabat dari pengecekan yang sama di pdf() untuk pegawai.
         // Lihat OfficialController::toggleChecklistPertemuanSaya() &
         // SupervisorController::toggleChecklistPertemuanPejabat().
-        if (! $pejabat->checklistPertemuanPejabatLengkap($tahun)) {
+        if (! $pejabat->checklistPertemuanPejabatLengkap($tahun) && ! in_array('checklist', $bypass, true)) {
             $pesan = 'PDF belum dapat dicetak. Checklist pertemuan & evaluasi belum lengkap ('
                 . ($pejabat->pejabatSudahKonfirmasiPertemuan($tahun) ? 'pejabat sudah centang' : 'pejabat belum centang')
                 . ', '
@@ -3126,7 +3157,7 @@ class HrdController extends Controller
         // OfficialEvaluation-nya sudah ada - PDF tetap boleh diunduh tanpa
         // menunggu tanda tangan HRD, karena persetujuannya berjalan di
         // luar sistem.
-        if ($evaluation && ! $evaluation->hrd_signature && ! $pejabat->tanggapanPenilaiPejabatManual()) {
+        if ($evaluation && ! $evaluation->hrd_signature && ! $pejabat->tanggapanPenilaiPejabatManual() && ! in_array('ttd_hrd', $bypass, true)) {
             return back()->with(
                 'error',
                 'PDF belum dapat dicetak. Tanda tangan HRD belum tersedia.'
@@ -3176,8 +3207,9 @@ class HrdController extends Controller
 
         AuditLogger::log(
             AuditLog::EVENT_PDF,
-            "Mengunduh PDF penilaian pejabat {$pejabat->name} (tahun {$tahunLog})",
-            ['subject' => $pejabat, 'meta' => ['tahun' => $tahunLog]]
+            "Mengunduh PDF penilaian pejabat {$pejabat->name} (tahun {$tahunLog})"
+                . ($bypass ? ' [FORCE: ' . implode(', ', $bypass) . ']' : ''),
+            ['subject' => $pejabat, 'meta' => ['tahun' => $tahunLog, 'force_bypass' => $bypass]]
         );
 
         return $pdf->download(
