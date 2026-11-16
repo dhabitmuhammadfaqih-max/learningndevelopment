@@ -530,6 +530,15 @@
                             </div>
                         @endforeach
                     </div>
+
+                    {{-- Total skor penilaian (Evaluation::score) --}}
+                    @php $totalScore = (float) ($myEvaluation->score ?? 0); @endphp
+                    <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                        <span class="text-sm font-bold text-slate-800">Total Score</span>
+                        <span class="text-lg font-extrabold {{ $totalScore >= 80 ? 'text-emerald-600' : ($totalScore >= 60 ? 'text-blue-600' : 'text-red-500') }}">
+                            {{ rtrim(rtrim(number_format($totalScore, 2, '.', ''), '0'), '.') }}<span class="text-xs font-semibold text-slate-400"> / 100</span>
+                        </span>
+                    </div>
                 @else
                     <p class="text-sm text-slate-400">Belum ada nilai.</p>
                 @endif
