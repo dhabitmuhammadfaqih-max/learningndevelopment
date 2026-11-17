@@ -458,6 +458,14 @@
                                             Berikan Penilaian
                                         </a>
                                     @endif
+
+                                    {{-- Ringkasan seluruh penilaian pegawai (korelasi, penilaian,
+                                         rekomendasi, tanggapan atasan, checklist) - read-only.
+                                         Lihat OfficialController::summary(). --}}
+                                    <a href="{{ route('official.employee.summary', $employee->id) }}"
+                                       class="text-center rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold px-4 py-2.5 hover:bg-slate-50 transition">
+                                        Ringkasan Penilaian
+                                    </a>
                                 </div>
                             </div>
                         @endforeach
