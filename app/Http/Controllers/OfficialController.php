@@ -586,6 +586,67 @@ class OfficialController extends Controller
         ));
     }
 
+    /**
+     * Ringkasan SELURUH penilaian satu pegawai untuk tahun berjalan, read-only:
+     * progres alur, kehadiran, tanggapan korelasi, penilaian (per aspek +
+     * skor + teguran + rekomendasi), tanggapan pegawai, tanggapan & rekomendasi
+     * Atasan Penilai, serta status checklist pertemuan & tanda tangan HRD.
+     *
+     * Hak akses sama dengan show() (canEvaluate()). Tanggapan Atasan Penilai
+     * yang "ditutup" (hidden_from_penilai) tetap disembunyikan dari Penilai
+     * langsung, persis seperti di halaman Penilaian.
+     */
+    public function summary($id)
+    {
+        $employee = User::where('role', 'pegawai')->findOrFail($id);
+
+        if (! $this->canEvaluate($employee)) {
+            abort(403, 'Anda bukan penilai yang ditugaskan untuk pegawai ini.');
+        }
+
+        $tahun = \App\Support\ActivePeriod::year();
+
+        $peerFeedbacks = $employee->feedbacksReceived()
+            ->with('reviewer')
+            ->latest()
+            ->get();
+
+        $korelasiStatus = $this->korelasiStatusList($employee, $peerFeedbacks);
+        $minKorelasi = $employee->is_spg ? 0 : User::MIN_TANGGAPAN_KORELASI;
+
+        $evaluations = $employee->evaluations()
+            ->tahunAktif($tahun)
+            ->with(['official', 'notes'])
+            ->latest()
+            ->get();
+
+        $atasanFeedback = SupervisorFeedback::where('employee_id', $employee->id)
+            ->tahunAktif($tahun)
+            ->with('supervisor:id,name')
+            ->latest()
+            ->first();
+
+        $atasanFeedbackDitutup = false;
+
+        if ($atasanFeedback
+            && $atasanFeedback->hidden_from_penilai
+            && (int) $employee->supervisor_id === (int) Auth::id()) {
+            $atasanFeedbackDitutup = true;
+            $atasanFeedback = null;
+        }
+
+        return view('official.summary', compact(
+            'employee',
+            'tahun',
+            'peerFeedbacks',
+            'korelasiStatus',
+            'minKorelasi',
+            'evaluations',
+            'atasanFeedback',
+            'atasanFeedbackDitutup'
+        ));
+    }
+
     public function updateEmployee(Request $request, $id)
     {
         $employee = User::where('role', 'pegawai')->findOrFail($id);

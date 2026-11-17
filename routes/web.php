@@ -312,6 +312,13 @@ Route::middleware('auth')->group(function () {
             Route::get('/pegawai/{id}', [OfficialController::class, 'show'])
                 ->name('employee');
 
+            // Ringkasan SELURUH penilaian pegawai (korelasi, penilaian,
+            // rekomendasi, tanggapan atasan, checklist) - read-only untuk
+            // Penilai. Lihat OfficialController::summary().
+            Route::get('/pegawai/{id}/ringkasan', [OfficialController::class, 'summary'])
+                ->whereNumber('id')
+                ->name('employee.summary');
+
             Route::post('/pegawai/{id}/nilai', [OfficialController::class, 'evaluate'])
                 ->name('evaluate');
 

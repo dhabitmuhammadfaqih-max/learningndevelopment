@@ -24,6 +24,11 @@
         Kembali ke Dashboard
     </a>
 
+    <a href="{{ route('official.employee.summary', $employee->id) }}"
+       class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl px-4 py-2 mb-5 ml-2 hover:bg-slate-50 transition">
+        Lihat Ringkasan Penilaian
+    </a>
+
     {{-- Flash messages --}}
     @if (session('success'))
         <div class="mb-6 rounded-2xl bg-emerald-50 text-emerald-700 px-5 py-4 text-sm font-medium">
