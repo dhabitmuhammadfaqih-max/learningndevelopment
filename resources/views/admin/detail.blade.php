@@ -697,7 +697,12 @@
             'key'    => 'tanggapan_pegawai',
             'label'  => 'Tanggapan pegawai atas penilaiannya sendiri',
             'ok'     => (bool) $employeeResponseOk,
-            'detail' => null,
+            // Belum berlaku selama belum ada penilaian dari Penilai
+            // (backend melewati syarat ini saat $evaluation kosong).
+            'na'     => ! $evaluation,
+            'detail' => ! $evaluation
+                ? 'Belum berlaku - menunggu penilaian dari Penilai'
+                : ($employeeResponseOk ? 'Pegawai sudah menanggapi' : 'Pegawai belum menanggapi'),
         ],
         [
             'key'    => 'tanggapan_atasan',
@@ -980,7 +985,15 @@
             'key'    => 'tanggapan_pejabat',
             'label'  => 'Tanggapan pejabat atas penilaiannya sendiri',
             'ok'     => (bool) $employeeResponseOkPejabat,
-            'detail' => null,
+            // Belum berlaku selama belum ada penilaian atasan pejabat, atau
+            // kalau dinilai manual & tanggapan kosong (backend melewatinya).
+            'na'     => ! $officialEvaluation
+                || ($employee->tanggapanPenilaiPejabatManual() && empty($officialEvaluation->employee_response)),
+            'detail' => ! $officialEvaluation
+                ? 'Belum berlaku - menunggu penilaian atasan pejabat'
+                : (! empty($officialEvaluation->employee_response)
+                    ? 'Pejabat sudah menanggapi'
+                    : ($employee->tanggapanPenilaiPejabatManual() ? 'Dinilai manual, tidak wajib' : 'Pejabat belum menanggapi')),
         ],
         [
             'key'    => 'checklist',
@@ -994,7 +1007,13 @@
             'key'    => 'ttd_hrd',
             'label'  => 'Tanda tangan HRD',
             'ok'     => (bool) $hrdSignedPejabat,
-            'detail' => $hrdSignedPejabat ? 'Sudah tanda tangan' : 'Belum tanda tangan',
+            'na'     => ! $officialEvaluation
+                || ($employee->tanggapanPenilaiPejabatManual() && ! ($officialEvaluation->hrd_signature ?? null)),
+            'detail' => ! $officialEvaluation
+                ? 'Belum berlaku - menunggu penilaian atasan pejabat'
+                : (($officialEvaluation->hrd_signature ?? null)
+                    ? 'Sudah tanda tangan'
+                    : ($employee->tanggapanPenilaiPejabatManual() ? 'Dinilai manual, tidak wajib' : 'Belum tanda tangan')),
         ],
     ];
 @endphp

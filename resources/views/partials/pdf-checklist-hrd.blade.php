@@ -11,7 +11,9 @@
     Props:
     - $employee (App\Models\User)  pegawai/pejabat yang dinilai
     - $tahun    (int|null)         tahun penilaian yang sedang dilihat
-    - $items    (array)            [['key','label','ok','detail'?], ...]
+    - $items    (array)            [['key','label','ok','na'?,'detail'?], ...]
+                                   'na' = syarat belum berlaku (dilewati backend)
+                                   -> tampil "–", bukan ✓
                                    'key' harus sama dengan kunci di
                                    HrdController::forceBypass()
     - $ready    (bool)             semua syarat sudah terpenuhi
@@ -27,8 +29,9 @@
     <ul style="list-style:none;margin:0 0 16px;padding:0;">
         @foreach($items as $item)
             <li style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #f1f5f9;">
-                <span aria-hidden="true" style="font-weight:700;color:{{ $item['ok'] ? '#16a34a' : '#dc2626' }};">
-                    {{ $item['ok'] ? '✓' : '✗' }}
+                @php $na = ! empty($item['na']); @endphp
+                <span aria-hidden="true" style="font-weight:700;color:{{ $na ? '#94a3b8' : ($item['ok'] ? '#16a34a' : '#dc2626') }};">
+                    {{ $na ? '–' : ($item['ok'] ? '✓' : '✗') }}
                 </span>
                 <span style="flex:1;font-size:14px;">
                     {{ $item['label'] }}
@@ -37,7 +40,7 @@
                     @endif
                 </span>
                 <span class="sr-only" style="position:absolute;left:-9999px;">
-                    {{ $item['ok'] ? 'Terpenuhi' : 'Belum terpenuhi' }}
+                    {{ $na ? 'Belum berlaku' : ($item['ok'] ? 'Terpenuhi' : 'Belum terpenuhi') }}
                 </span>
             </li>
         @endforeach
