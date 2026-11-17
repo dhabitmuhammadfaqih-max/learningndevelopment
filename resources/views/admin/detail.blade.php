@@ -328,6 +328,10 @@
     <div class="alert-success">&#10003; {{ session('success') }}</div>
 @endif
 
+@if(session('error'))
+    <div class="warning" style="margin-bottom:16px;">&#9888; {{ session('error') }}</div>
+@endif
+
 <div class="profile-banner">
     <div class="avatar">
         {{ strtoupper(mb_substr($employee->name, 0, 1)) }}
@@ -451,6 +455,14 @@
     @else
         <p class="empty">Belum ada penilaian dari Penilai yang ditugaskan.</p>
     @endif
+    @if($evaluation)
+        @include('partials.hapus-penilaian-hrd', [
+            'employee' => $employee,
+            'tahun'    => $tahun,
+            'jenis'    => 'penilai',
+            'label'    => 'Penilaian',
+        ])
+    @endif
 </div>
 
 
@@ -509,6 +521,14 @@
         <p class="empty">Diisi manual oleh atasan.</p>
     @else
         <p class="empty">Belum ada tanggapan atasan.</p>
+    @endif
+    @if($atasanEvaluation || $atasanFeedback)
+        @include('partials.hapus-penilaian-hrd', [
+            'employee' => $employee,
+            'tahun'    => $tahun,
+            'jenis'    => 'atasan',
+            'label'    => 'Tanggapan Atasan',
+        ])
     @endif
 </div>
 
@@ -754,6 +774,14 @@
     @else
         <p class="empty">Belum ada penilaian dari Atasan Pejabat yang ditugaskan.</p>
     @endif
+    @if($officialEvaluation)
+        @include('partials.hapus-penilaian-hrd', [
+            'employee' => $employee,
+            'tahun'    => $tahun,
+            'jenis'    => 'atasan-pejabat',
+            'label'    => 'Penilaian',
+        ])
+    @endif
 </div>
 
 
@@ -783,6 +811,14 @@
         @endif
     @else
         <p class="empty">Belum ada tanggapan dari atasan penilai.</p>
+    @endif
+    @if($officialSupervisorFeedback)
+        @include('partials.hapus-penilaian-hrd', [
+            'employee' => $employee,
+            'tahun'    => $tahun,
+            'jenis'    => 'atasan-penilai',
+            'label'    => 'Tanggapan Atasan Penilai',
+        ])
     @endif
 </div>
 

@@ -612,6 +612,15 @@ Route::middleware('auth')->group(function () {
                 [HrdController::class, 'pdf']
             )->name('pdf');
 
+            // Hapus penilaian (per jenis & tahun) dari halaman detail HRD -
+            // lihat HrdController::destroyEvaluation().
+            Route::delete(
+                '/pegawai/{id}/penilaian/{jenis}',
+                [HrdController::class, 'destroyEvaluation']
+            )->whereNumber('id')
+                ->whereIn('jenis', ['penilai', 'atasan', 'atasan-pejabat', 'atasan-penilai'])
+                ->name('employee.evaluation.destroy');
+
             // Daftar permintaan kode pertemuan yang kedua pihaknya
             // (subject & issuer) sudah sama-sama menekan "Minta Kode",
             // dan tombol untuk HRD men-generate kodenya - lihat

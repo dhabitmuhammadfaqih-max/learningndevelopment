@@ -2878,6 +2878,102 @@ class HrdController extends Controller
     }
 
     /**
+     * Hapus satu penilaian milik pegawai/pejabat untuk SATU tahun - dipakai
+     * tombol "Hapus" di halaman detail HRD.
+     *
+     * jenis:
+     * - penilai         pegawai  : penilaian dari Penilai langsung (Evaluation)
+     * - atasan          pegawai  : tanggapan Atasan Penilai (Evaluation tambahan
+     *                              atau SupervisorFeedback, mana yang tampil)
+     * - atasan-pejabat  pejabat  : penilaian Atasan Pejabat (OfficialEvaluation)
+     * - atasan-penilai  pejabat  : tanggapan Atasan Penilai (OfficialSupervisorFeedback)
+     *
+     * Query-nya sengaja sama dengan show() supaya yang terhapus persis yang
+     * sedang tampil. Catatan per aspek ikut terhapus (cascade), dan file
+     * tanda tangan + bukti di disk private dibersihkan setelah transaksi
+     * berhasil. Checklist pertemuan & tanggapan korelasi TIDAK ikut dihapus.
+     */
+    public function destroyEvaluation(Request $request, $id, string $jenis)
+    {
+        $employee = User::findOrFail($id);
+        $tahun = $this->selectedTahun($request);
+
+        $pegawaiJenis = ['penilai', 'atasan'];
+        $pejabatJenis = ['atasan-pejabat', 'atasan-penilai'];
+
+        $cocok = $employee->role === 'pejabat'
+            ? in_array($jenis, $pejabatJenis, true)
+            : ($employee->role === 'pegawai' && in_array($jenis, $pegawaiJenis, true));
+
+        if (! $cocok) {
+            abort(404);
+        }
+
+        $record = match ($jenis) {
+            'penilai' => Evaluation::where('employee_id', $employee->id)
+                ->where('official_id', $employee->supervisor_id)
+                ->tahunAktif($tahun)
+                ->first(),
+
+            'atasan' => Evaluation::where('employee_id', $employee->id)
+                ->when(
+                    $employee->supervisor_id,
+                    fn ($query) => $query->where('official_id', '!=', $employee->supervisor_id)
+                )
+                ->tahunAktif($tahun)
+                ->latest()
+                ->first()
+                ?? SupervisorFeedback::where('employee_id', $employee->id)
+                    ->tahunAktif($tahun)
+                    ->latest()
+                    ->first(),
+
+            'atasan-pejabat' => OfficialEvaluation::where('official_id', $employee->id)
+                ->where('supervisor_id', $employee->supervisor_id)
+                ->tahunAktif($tahun)
+                ->first(),
+
+            'atasan-penilai' => OfficialSupervisorFeedback::where('official_id', $employee->id)
+                ->tahunAktif($tahun)
+                ->latest()
+                ->first(),
+        };
+
+        if (! $record) {
+            return back()->with('error', 'Penilaian yang ingin dihapus tidak ditemukan (mungkin sudah dihapus).');
+        }
+
+        $paths = collect([
+            $record->signature ?? null,
+            $record->employee_signature ?? null,
+            $record->hrd_signature ?? null,
+        ]);
+
+        if (method_exists($record, 'notes')) {
+            $paths = $paths->merge($record->notes()->pluck('file_path'));
+        }
+
+        $paths = $paths->filter()->unique()->values();
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($record) {
+            $record->delete();
+        });
+
+        foreach ($paths as $path) {
+            try {
+                Storage::disk('private')->delete($path);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return back()->with(
+            'success',
+            'Penilaian ' . $employee->name . ' (tahun ' . $tahun . ') berhasil dihapus.'
+        );
+    }
+
+    /**
      * Syarat PDF yang boleh dilewati lewat "Force Download" di halaman
      * detail HRD (checklist syarat PDF). Hanya aktif kalau request membawa
      * force=1, dan hanya kunci yang ada di whitelist ini yang dipakai.
