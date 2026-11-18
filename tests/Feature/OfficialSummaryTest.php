@@ -75,3 +75,27 @@ it('links to the summary from the evaluation page', function () {
         ->assertOk()
         ->assertSee(route('official.employee.summary', $pegawai->id), false);
 });
+
+it('does not let the penilai\'s own supervisor (atasan dari atasan) view or evaluate the pegawai', function () {
+    ['penilai' => $penilai, 'pegawai' => $pegawai] = seedSummaryScenario();
+
+    $atasanDariPenilai = User::create([
+        'name' => 'Atasan Dari Penilai', 'username' => 'atasan_dari_penilai_' . $pegawai->id, 'nik' => '9390' . $pegawai->id,
+        'role' => 'pejabat', 'email' => 'atasan_dari_penilai_' . $pegawai->id . '@pegawai.local', 'password' => bcrypt('secret'),
+    ]);
+
+    $penilai->forceFill(['supervisor_id' => $atasanDariPenilai->id])->save();
+
+    $this->actingAs($atasanDariPenilai)
+        ->get(route('official.employee', $pegawai->id))
+        ->assertForbidden();
+
+    $this->actingAs($atasanDariPenilai)
+        ->get(route('official.employee.summary', $pegawai->id))
+        ->assertForbidden();
+
+    $this->actingAs($atasanDariPenilai)
+        ->get(route('official.dashboard'))
+        ->assertOk()
+        ->assertDontSeeText($pegawai->name);
+});

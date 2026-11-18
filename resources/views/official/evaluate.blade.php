@@ -1,8 +1,8 @@
 <x-dashboard-layout title="Penilaian {{ $employee->name }}">
 
     @php
-        // Halaman ini sekarang bisa diakses oleh pejabat (baik "Atasan
-        // Penilai" langsung maupun atasan dari atasan pegawai ini) atau hrd,
+        // Halaman ini bisa diakses oleh pejabat (Penilai langsung pegawai ini)
+        // atau hrd,
         // jadi tombol kembali diarahkan ke dashboard sesuai role akun yang login.
         $backRoute = match (auth()->user()->role) {
             'hrd'   => route('admin.dashboard'),

@@ -297,9 +297,8 @@ Route::middleware('auth')->group(function () {
     | Dulu hanya role pejabat yang bisa menilai pegawai, dan bisa menilai
     | siapa saja. Sekarang HRD menugaskan satu "Atasan Penilai" per
     | pegawai lewat users.supervisor_id (bisa akun pejabat/hrd), dan
-    | hanya akun itu ATAU atasan dari akun itu (atasan dari atasan
-    | pegawai — masih satu unit yang sama) yang boleh menilai (dicek
-    | lagi per-akun di OfficialController::canEvaluate()). Nama route
+    | hanya akun itu (Penilai langsung) yang boleh menilai (dicek lagi
+    | per-akun di OfficialController::canEvaluate()). Nama route
     | tetap 'official.*' supaya seluruh view yang sudah ada tidak perlu
     | diubah.
     */

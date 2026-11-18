@@ -253,12 +253,10 @@ class OfficialController extends Controller
      * login" - diekstrak dari index() supaya bisa dipakai ulang di
      * statusVersion() tanpa duplikasi logika scoping (lihat catatan
      * lengkapnya yang aslinya ada di index()):
-     * 1) pegawai yang secara khusus ditugaskan (users.supervisor_id)
-     *    ke pejabat ini, ATAU
-     * 2) pegawai yang "Atasan Penilai"-nya ditugaskan ke pejabat lain,
-     *    tapi pejabat lain itu sendiri diawasi oleh pejabat yang sedang
-     *    login (atasan dari atasan) — karena mereka berada dalam satu
-     *    unit yang sama.
+     * pegawai yang secara khusus ditugaskan (users.supervisor_id) ke pejabat
+     * ini sebagai Penilai langsung. Aturan lama "atasan dari atasan" (atasan
+     * dari Penilai ikut melihat/menilai pegawainya) SUDAH DIHAPUS - hanya
+     * Penilai langsung yang melihat & menilai.
      * KECUALI kalau pejabat yang sedang login ini adalah "Atasan
      * Penilai" (users.atasan_pejabat_id) pegawai tsb.
      */
@@ -269,12 +267,7 @@ class OfficialController extends Controller
                 $query->whereNull('atasan_pejabat_id')
                     ->orWhere('atasan_pejabat_id', '!=', Auth::id());
             })
-            ->where(function ($query) {
-                $query->where('supervisor_id', Auth::id())
-                    ->orWhereHas('supervisor', function ($query) {
-                        $query->where('supervisor_id', Auth::id());
-                    });
-            });
+            ->where('supervisor_id', Auth::id());
     }
 
     /**
@@ -500,9 +493,9 @@ class OfficialController extends Controller
     {
         $employee = User::where('role', 'pegawai')->findOrFail($id);
 
-        // "Atasan Penilai" yang ditugaskan hrd untuk pegawai ini
-        // (pejabat/hrd), ATAU atasan dari atasan pegawai tsb, yang boleh
-        // membuka & mengisi penilaiannya. Lihat canEvaluate().
+        // Hanya Penilai langsung yang ditugaskan hrd untuk pegawai ini
+        // (users.supervisor_id) yang boleh membuka & mengisi penilaiannya.
+        // Lihat canEvaluate().
         if (! $this->canEvaluate($employee)) {
             abort(403, 'Anda bukan penilai yang ditugaskan untuk pegawai ini.');
         }
@@ -513,8 +506,8 @@ class OfficialController extends Controller
             ->get();
 
         // Penilaian yang SUDAH diberikan penilai lain untuk pegawai ini
-        // (mis. penilai langsung), supaya atasan dari atasan bisa melihat
-        // nilai per-poin & total score-nya sebelum ikut menilai sendiri.
+        // (mis. penilai sebelumnya setelah penilai langsungnya diganti),
+        // supaya riwayatnya tetap terlihat.
         // Dibatasi ke tahun berjalan supaya tidak tercampur dengan
         // penilaian tahun-tahun sebelumnya.
         $otherEvaluations = $employee->evaluations()
@@ -556,7 +549,7 @@ class OfficialController extends Controller
         // Tanggapan & rekomendasi Atasan Penilai (tahun berjalan) untuk pegawai
         // ini - ditampilkan ke Penilai (read-only). Kalau Atasan Penilai
         // "menutupnya" (hidden_from_penilai), Penilai langsung pegawai ini
-        // TIDAK melihat isinya; HRD & atasan dari atasan tetap melihat.
+        // TIDAK melihat isinya; HRD tetap melihat.
         $atasanFeedback = SupervisorFeedback::where('employee_id', $employee->id)
             ->tahunAktif()
             ->with('supervisor:id,name')
@@ -682,8 +675,8 @@ class OfficialController extends Controller
     {
         $employee = User::where('role', 'pegawai')->findOrFail($id);
 
-        // "Atasan Penilai" yang ditugaskan hrd untuk pegawai ini, ATAU
-        // atasan dari atasan pegawai tsb, yang boleh mengisi penilaiannya.
+        // Hanya Penilai langsung yang ditugaskan hrd untuk pegawai ini
+        // (users.supervisor_id) yang boleh mengisi penilaiannya.
         if (! $this->canEvaluate($employee)) {
             abort(403, 'Anda bukan penilai yang ditugaskan untuk pegawai ini.');
         }
@@ -894,8 +887,8 @@ class OfficialController extends Controller
     {
         $employee = User::where('role', 'pegawai')->findOrFail($id);
 
-        // "Atasan Penilai" yang ditugaskan admin untuk pegawai ini, ATAU
-        // atasan dari atasan pegawai tsb, yang boleh mengubah penilaiannya.
+        // Hanya Penilai langsung yang ditugaskan admin untuk pegawai ini
+        // (users.supervisor_id) yang boleh mengubah penilaiannya.
         if (! $this->canEvaluate($employee)) {
             abort(403, 'Anda bukan penilai yang ditugaskan untuk pegawai ini.');
         }
@@ -1742,23 +1735,11 @@ class OfficialController extends Controller
     }
 
     /**
-     * Cek apakah pejabat yang sedang login boleh menilai $employee.
-     *
-     * Boleh menilai kalau:
-     * 1) pejabat ini adalah "Atasan Penilai" langsung yang ditugaskan hrd
-     *    untuk pegawai tsb (users.supervisor_id), ATAU
-     * 2) pejabat ini adalah atasan dari "Atasan Penilai" langsung pegawai
-     *    tsb (atasan dari atasan) — karena keduanya berada dalam satu
-     *    unit yang sama. Contoh: udin dinilai ravi, dan dhabit selaku
-     *    atasan ravi ikut boleh menilai udin.
-     */
-    /**
      * Toggle checklist "sudah bertemu & evaluasi" milik PENILAI untuk
      * pegawai ini. Sengaja HANYA untuk Penilai langsung yang ditugaskan
      * HRD (users.supervisor_id pegawai ini), BUKAN canEvaluate() secara
-     * umum - Atasan Penilai (yang lolos lewat "atasan dari atasan" di
-     * canEvaluate()) checklist-nya adalah tanggapan atasan sendiri, bukan
-     * checklist pertemuan Penilai. Independen dari evaluate()/
+     * umum - checklist pertemuan ini milik Penilai langsung saja; Atasan
+     * Penilai punya tanggapan atasannya sendiri. Independen dari evaluate()/
      * updateEvaluation() di atas, bisa dicentang/dibatalkan kapan saja.
      * Lihat User::penilaiSudahKonfirmasiPertemuan().
      *
@@ -1862,25 +1843,19 @@ class OfficialController extends Controller
         return back()->with('success', 'Checklist pertemuan & evaluasi berhasil dicentang.');
     }
 
+    /**
+     * Cek apakah pejabat yang sedang login boleh menilai $employee.
+     *
+     * HANYA Penilai langsung yang ditugaskan hrd (users.supervisor_id) yang
+     * boleh. Aturan lama "atasan dari atasan" (atasan dari Penilai ikut boleh
+     * menilai) sudah dihapus. Atasan Penilai (users.atasan_pejabat_id) hanya
+     * berhak memberi Tanggapan Atasan (SupervisorFeedback), tidak ikut menilai
+     * - kecuali akun yang sama memang juga Penilai langsungnya.
+     */
     private function canEvaluate(User $employee): bool
     {
-        if ($employee->supervisor_id === Auth::id()) {
-            return true;
-        }
-
-        // Atasan Penilai (users.atasan_pejabat_id) HANYA berhak memberi
-        // Tanggapan Atasan (SupervisorFeedback, lihat
-        // SupervisorController::feedback()), tidak pernah boleh ikut
-        // memberi Penilaian Kinerja (Evaluation) untuk pegawai yang sama.
-        // Cek ini HARUS di atas pengecekan "atasan dari atasan" di bawah,
-        // supaya walau pejabat ini kebetulan juga atasan dari Penilai
-        // langsung pegawai tsb, dia tetap tidak lolos kalau memang
-        // ditugaskan sebagai Atasan Penilai pegawai ini.
-        if ($employee->atasan_pejabat_id === Auth::id()) {
-            return false;
-        }
-
-        return $employee->supervisor && $employee->supervisor->supervisor_id === Auth::id();
+        return $employee->supervisor_id !== null
+            && (int) $employee->supervisor_id === (int) Auth::id();
     }
 
     /**
