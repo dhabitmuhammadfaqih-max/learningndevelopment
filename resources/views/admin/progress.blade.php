@@ -362,7 +362,7 @@
             Download Excel
         </a>
 
-        {{-- Hasil final: semua karyawan (rekap HRD), status progress ada di kolom terakhir. --}}
+        {{-- Hasil final: semua karyawan (rekap HRD), filter posisi tidak dipakai. --}}
         <a id="progress-export-final"
            class="btn-reset-filter pg-export"
            href="{{ route('admin.progress.export-final', ['tahun' => $tahun]) }}"
@@ -514,11 +514,13 @@
 
         link.href = link.dataset.base + '?' + params.toString();
 
-        // Hasil Final (semua karyawan) ikut filter yang sama.
+        // Hasil Final (semua karyawan) ikut filter yang sama, kecuali "posisi".
         const finalLink = document.getElementById('progress-export-final');
 
         if (finalLink) {
-            finalLink.href = finalLink.dataset.base + '?' + params.toString();
+            const finalParams = new URLSearchParams(params);
+            finalParams.delete('posisi');
+            finalLink.href = finalLink.dataset.base + '?' + finalParams.toString();
         }
     }
 

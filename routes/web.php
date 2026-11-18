@@ -544,7 +544,7 @@ Route::middleware('auth')->group(function () {
                 [HrdController::class, 'progressExport']
             )->name('progress.export');
 
-            // Download Excel "Hasil Final" - semua karyawan (status progress di kolom terakhir).
+            // Download Excel "Hasil Final" - semua karyawan.
             Route::get(
                 '/progress/export-final',
                 [HrdController::class, 'progressExportFinal']
