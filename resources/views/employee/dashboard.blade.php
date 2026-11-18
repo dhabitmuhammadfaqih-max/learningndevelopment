@@ -190,10 +190,17 @@
                         @endif
                     </div>
 
+                    @php
+                        // Tanggapan terkunci begitu HRD tanda tangan ATAU pegawai
+                        // sudah mencentang checklist pertemuan (tahun penilaian ini).
+                        $tanggapanTerkunciHrd = (bool) $myEvaluation->hrd_signature;
+                        $tanggapanTerkunciChecklist = auth()->user()->pegawaiSudahKonfirmasiPertemuan((int) $myEvaluation->tahun);
+                        $tanggapanTerkunci = $tanggapanTerkunciHrd || $tanggapanTerkunciChecklist;
+                    @endphp
                     <div class="mt-6 pt-6 border-t border-slate-100" x-data="{ editing: false }">
                         <div class="flex items-center justify-between mb-3">
                             <h4 class="text-sm font-bold text-slate-800">Tanggapan Saya Atas Penilaian Ini</h4>
-                            @if ($myEvaluation->employee_response)
+                            @if ($myEvaluation->employee_response && ! $tanggapanTerkunci)
                                 <button type="button"
                                         x-show="! editing"
                                         x-on:click="editing = true; $nextTick(() => window.dispatchEvent(new Event('eval-edit-shown')))"
@@ -208,6 +215,12 @@
                                 </button>
                             @endif
                         </div>
+
+                        @unless ($tanggapanTerkunci)
+                            <p class="text-xs text-slate-400 mb-3">
+                                Isi tanggapan dulu sebelum mencentang checklist pertemuan. Setelah checklist dicentang, tanggapan tidak bisa diubah lagi.
+                            </p>
+                        @endunless
 
                         @if ($myEvaluation->employee_response)
                             <div x-show="! editing">
@@ -255,7 +268,7 @@
                                     </button>
                                 </form>
                             @endif
-                        @else
+                        @elseif (! $tanggapanTerkunci)
                             <div x-show="editing" x-cloak>
                                 <form method="POST" action="{{ route('employee.evaluation.respond', $myEvaluation->id) }}" id="form-eval-response-edit" class="space-y-4" data-autosave>
                                     @csrf
@@ -283,6 +296,14 @@
                                     </button>
                                 </form>
                             </div>
+                        @else
+                            <p class="text-xs text-slate-400 mt-2">
+                                @if ($tanggapanTerkunciHrd)
+                                    Tanggapan terkunci karena penilaian sudah ditandatangani HRD.
+                                @else
+                                    Tanggapan terkunci karena checklist pertemuan &amp; evaluasi sudah dicentang.
+                                @endif
+                            </p>
                         @endif
                     </div>
 
@@ -553,7 +574,12 @@
                 // kapan saja. Setiap kali DICENTANG wajib disertai bukti:
                 // kode pertemuan (Offline) atau file (Online).
                 $pegawaiSudahCentang = auth()->user()->pegawaiSudahKonfirmasiPertemuan();
-                $pegawaiBolehCentang = auth()->user()->checklistPertemuanBolehDiisi();
+                $pegawaiAtasanSudah = auth()->user()->checklistPertemuanBolehDiisi();
+                // Tambahan: pegawai harus sudah mengisi tanggapan atas penilaiannya
+                // dulu - lihat User::tanggapanPenilaianLengkap(). Yang sudah
+                // tercentang tetap boleh dibatalkan.
+                $pegawaiTanggapanLengkap = auth()->user()->tanggapanPenilaianLengkap();
+                $pegawaiBolehCentang = $pegawaiAtasanSudah && ($pegawaiSudahCentang || $pegawaiTanggapanLengkap);
                 // Terkunci begitu HRD sudah tanda tangan penilaian ini -
                 // lihat User::hrdSudahMenandatanganiPenilaian().
                 $pegawaiHrdLocked = auth()->user()->hrdSudahMenandatanganiPenilaian();
@@ -584,7 +610,9 @@
                     'checkedLabel' => 'Sudah Bertemu & Evaluasi (klik untuk batalkan)',
                     'uncheckedLabel' => 'Tandai Sudah Bertemu & Evaluasi',
                     'boleh' => $pegawaiBolehCentang,
-                    'bolehMessage' => 'Belum bisa memberikan bukti evaluasi. Menunggu siap dinilai & tanggapan Atasan Penilai.',
+                    'bolehMessage' => ($pegawaiAtasanSudah && ! $pegawaiTanggapanLengkap)
+                        ? 'Isi dulu tanggapan Anda atas penilaian dari Penilai, baru checklist ini bisa dicentang.'
+                        : 'Belum bisa memberikan bukti evaluasi. Menunggu siap dinilai & tanggapan Atasan Penilai.',
                     'hrdLocked' => $pegawaiHrdLocked,
                     'hrdLockedMessage' => 'Terkunci - penilaian sudah ditanda-tangani HRD.',
                 ])

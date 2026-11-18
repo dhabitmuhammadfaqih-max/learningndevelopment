@@ -177,11 +177,13 @@
 
             {{-- Tanggapan Saya (Atasan Penilai) --}}
             <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sm:p-7">
-                <h3 class="text-lg font-bold text-slate-800 mb-5">Tanggapan Saya (Atasan Penilai)</h3>
+                <h3 class="text-lg font-bold text-slate-800 mb-5">
+                    {{ $supervisorFeedback && ! $tanggapanLocked ? 'Edit Tanggapan Saya (Atasan Penilai)' : 'Tanggapan Saya (Atasan Penilai)' }}
+                </h3>
 
                 @if ($tanggapanLocked)
                     <div class="rounded-2xl bg-blue-50 text-blue-700 px-5 py-4 text-sm font-medium">
-                        Tanggapan ini sudah dikunci karena pegawai yang dinilai sudah menandatangani penilaiannya. Tidak bisa diisi/diubah lagi.
+                        Tanggapan ini tidak dapat diedit lagi karena pegawai yang dinilai sudah menanggapi & menandatangani penilaiannya.
                     </div>
 
                     @if ($supervisorFeedback)
@@ -271,7 +273,7 @@
 
                         <button type="submit"
                                 class="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-6 py-3 transition">
-                            Simpan Tanggapan
+                            {{ $supervisorFeedback ? 'Simpan Perubahan' : 'Simpan Tanggapan' }}
                         </button>
 
                     </form>

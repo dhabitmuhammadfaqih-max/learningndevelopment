@@ -358,18 +358,25 @@ class EmployeeController extends Controller
             );
         }
 
-        // Sekali tanggapan & tanda tangan pegawai tersimpan, tidak boleh
-        // ditimpa lagi lewat request ini - form-nya sendiri sudah
-        // disembunyikan di view begitu employee_signature terisi, tapi
-        // dicek juga di sini supaya tidak bisa diakali dengan mengirim
-        // request langsung ke route ini. Ini penting karena HRD bisa saja
-        // sudah menandatangani (HrdController::signAsHrd()) berdasarkan
-        // tanggapan versi lama - kalau pegawai boleh menimpa lagi setelah
-        // itu, tanda tangan HRD jadi mengesahkan teks yang sudah berubah.
-        if ($evaluation->employee_signature) {
+        // Tanggapan boleh DIUBAH selama HRD belum menandatangani penilaian
+        // ini. Begitu HRD tanda tangan (HrdController::signAsHrd()), tanggapan
+        // terkunci supaya tanda tangan HRD tidak mengesahkan teks yang sudah
+        // berubah. Dicek juga di sini (bukan cuma disembunyikan di view)
+        // supaya tidak bisa diakali dengan mengirim request langsung.
+        if ($evaluation->hrd_signature) {
             return back()->with(
                 'error',
-                'Tanggapan Anda sudah dikirim dan tidak bisa diubah lagi.'
+                'Tanggapan Anda sudah terkunci karena penilaian sudah ditandatangani HRD dan tidak bisa diubah lagi.'
+            );
+        }
+
+        // Alur: tanggapan dulu -> checklist pertemuan. Begitu pegawai
+        // mencentang checklist pertemuan (untuk tahun penilaian ini),
+        // tanggapan terkunci - lihat User::tanggapanPenilaianLengkap().
+        if (Auth::user()->pegawaiSudahKonfirmasiPertemuan((int) $evaluation->tahun)) {
+            return back()->with(
+                'error',
+                'Tanggapan Anda sudah terkunci karena checklist pertemuan & evaluasi sudah dicentang dan tidak bisa diubah lagi.'
             );
         }
 
@@ -385,15 +392,31 @@ class EmployeeController extends Controller
 
         $signaturePath = AccountSignature::copyFor(Auth::user(), 'evaluation_response_' . $evaluation->id);
 
+        // Simpan dulu path tanda tangan lama - kalau ini perubahan atas
+        // tanggapan yang sudah terkirim, file lamanya dihapus supaya tidak
+        // menumpuk di disk.
+        $oldSignature = $evaluation->employee_signature;
+        $sudahPernahMenanggapi = ! empty($evaluation->employee_response);
+
         $evaluation->update([
             'employee_response'    => $validated['employee_response'],
             'employee_response_at' => now(),
             'employee_signature'   => $signaturePath,
         ]);
 
+        if ($oldSignature && $oldSignature !== $signaturePath) {
+            try {
+                Storage::disk('private')->delete($oldSignature);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return back()->with(
             'success',
-            'Tanggapan Anda atas penilaian berhasil dikirim.'
+            $sudahPernahMenanggapi
+                ? 'Tanggapan Anda berhasil diperbarui.'
+                : 'Tanggapan Anda atas penilaian berhasil dikirim.'
         );
     }
 
@@ -456,6 +479,15 @@ class EmployeeController extends Controller
             return back()->with(
                 'error',
                 'Checklist pertemuan & evaluasi belum bisa dicentang. Tanggapan dari Atasan Penilai belum diselesaikan.'
+            );
+        }
+
+        // Pegawai WAJIB sudah mengisi tanggapan atas penilaiannya sebelum
+        // boleh mencentang checklist (kecuali Penilai menilai manual).
+        if (! $user->tanggapanPenilaianLengkap()) {
+            return back()->with(
+                'error',
+                'Isi dulu tanggapan Anda atas penilaian dari Penilai, baru checklist pertemuan & evaluasi bisa dicentang.'
             );
         }
 

@@ -540,6 +540,29 @@ class User extends Authenticatable
     }
 
     /**
+     * Apakah pegawai ini sudah mengisi tanggapan atas penilaian dari Penilai
+     * untuk tahun tsb. Syarat tambahan sebelum checklist pertemuan PEGAWAI
+     * boleh dicentang (alurnya: tanggapan dulu -> checklist; setelah
+     * checklist dicentang tanggapan terkunci - lihat
+     * EmployeeController::respondEvaluation()). Kalau Penilai menilai secara
+     * manual (tidak ada Evaluation di sistem) tidak ada yang bisa ditanggapi,
+     * jadi syarat ini otomatis terpenuhi.
+     */
+    public function tanggapanPenilaianLengkap(?int $tahun = null): bool
+    {
+        if ($this->penilaianUtamaManual()) {
+            return true;
+        }
+
+        return \App\Models\Evaluation::where('employee_id', $this->id)
+            ->where('official_id', $this->supervisor_id)
+            ->tahunAktif($tahun ?? \App\Support\ActivePeriod::year())
+            ->whereNotNull('employee_response')
+            ->where('employee_response', '!=', '')
+            ->exists();
+    }
+
+    /**
      * Versi PENILAI dari checklistPertemuanBolehDiisi() di atas - syarat
      * yang sama (siap dinilai DAN Atasan Penilai/SupervisorFeedback sudah
      * menanggapi) berlaku juga sebelum checklist milik PENILAI boleh
