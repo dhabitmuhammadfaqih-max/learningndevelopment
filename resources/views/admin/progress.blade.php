@@ -362,12 +362,12 @@
             Download Excel
         </a>
 
-        {{-- Hasil final: hanya yang sudah Selesai semua tahap (rekap HRD). --}}
+        {{-- Hasil final: semua karyawan (rekap HRD), status progress ada di kolom terakhir. --}}
         <a id="progress-export-final"
            class="btn-reset-filter pg-export"
            href="{{ route('admin.progress.export-final', ['tahun' => $tahun]) }}"
            data-base="{{ route('admin.progress.export-final') }}"
-           title="Hanya akun yang sudah selesai semua tahap">
+           title="Semua karyawan, termasuk yang belum selesai">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
             Download Hasil Final
         </a>
@@ -514,14 +514,11 @@
 
         link.href = link.dataset.base + '?' + params.toString();
 
-        // Hasil Final ikut filter yang sama, kecuali "posisi" (yang diunduh
-        // memang hanya yang sudah selesai).
+        // Hasil Final (semua karyawan) ikut filter yang sama.
         const finalLink = document.getElementById('progress-export-final');
 
         if (finalLink) {
-            const finalParams = new URLSearchParams(params);
-            finalParams.delete('posisi');
-            finalLink.href = finalLink.dataset.base + '?' + finalParams.toString();
+            finalLink.href = finalLink.dataset.base + '?' + params.toString();
         }
     }
 

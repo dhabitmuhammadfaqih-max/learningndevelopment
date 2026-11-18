@@ -942,11 +942,11 @@ class HrdController extends Controller
     }
 
     /**
-     * Download Excel "Hasil Final" penilaian: HANYA akun yang seluruh tahap
-     * progress-nya sudah Selesai (HRD sudah tanda tangan, dst) untuk tahun
-     * yang dipilih. Satu baris per akun (pegawai & pejabat), kolom sesuai
-     * format rekap HRD. Ikut filter halaman progress (q, role, penilai);
-     * filter "posisi" diabaikan karena yang diunduh memang yang sudah selesai.
+     * Download Excel "Hasil Final" penilaian: SEMUA akun (pegawai & pejabat)
+     * untuk tahun yang dipilih, baik yang sudah Selesai maupun yang belum.
+     * Satu baris per akun, kolom sesuai format rekap HRD; kolom "Status
+     * Progress" menandai akun yang belum selesai. Ikut filter halaman
+     * progress (q, role, penilai, posisi).
      */
     public function progressExportFinal(Request $request)
     {
@@ -955,15 +955,19 @@ class HrdController extends Controller
         $q       = strtolower(trim((string) $request->query('q', '')));
         $role    = (string) $request->query('role', '');
         $penilai = (string) $request->query('penilai', '');
+        $posisi  = (string) $request->query('posisi', '');
 
-        $rows = $this->progressRows($tahun)->filter(function ($row) use ($q, $role, $penilai) {
+        $rows = $this->progressRows($tahun)->filter(function ($row) use ($q, $role, $penilai, $posisi) {
             $haystack = strtolower($row['name'] . ' ' . $row['username'] . ' ' . $row['unit'] . ' ' . ($row['penilai'] ?? ''));
 
-            return $row['complete']
-                && ($q === '' || str_contains($haystack, $q))
+            return ($q === '' || str_contains($haystack, $q))
                 && ($role === '' || $row['role'] === $role)
-                && ($penilai === '' || ($row['penilai_id'] ? (string) $row['penilai_id'] : 'none') === $penilai);
+                && ($penilai === '' || ($row['penilai_id'] ? (string) $row['penilai_id'] : 'none') === $penilai)
+                && ($posisi === '' || $row['current_key'] === $posisi);
         })->values();
+
+        // Status progress per akun, dipakai kolom terakhir di Excel.
+        $statusByUser = $rows->mapWithKeys(fn ($row) => [$row['id'] => $row['current']]);
 
         $users = User::whereIn('id', $rows->pluck('id'))
             ->with(['atasanPenilaiPejabat'])
@@ -991,8 +995,9 @@ class HrdController extends Controller
         $headers = [
             'Vendor', 'NIK', 'Nama Lengkap', 'Jabatan', 'Departemen', 'Area',
             'Skor Penilaian', 'Rekomendasi Penilai', 'Rekomendasi Atasan Penilai',
+            'Kenaikan Gaji',
             'Sakit', 'Ijin', 'Alpa', 'Terlambat', 'Menit Keterlambatan',
-            'Tanggal Masuk', 'Lama Kerja',
+            'Tanggal Masuk', 'Lama Kerja', 'Status Progress',
         ];
         $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
 
@@ -1020,6 +1025,7 @@ class HrdController extends Controller
                 $atasanFb = ($officialFeedbacks[$user->id] ?? collect())->first();
                 $atasanManual = (bool) ($user->atasanPenilaiPejabat && $user->atasanPenilaiPejabat->menilaiSecaraManual());
                 $atasanLabel = $atasanFb?->recommendationLabel();
+                $atasanSource = $atasanFb;
             } else {
                 $userEvals = $evaluations[$user->id] ?? collect();
                 $penilaiEval = $userEvals->first(fn ($e) => (int) $e->official_id === (int) $user->supervisor_id);
@@ -1027,7 +1033,16 @@ class HrdController extends Controller
                 $atasanEval = $userEvals->first(fn ($e) => (int) $e->official_id !== (int) $user->supervisor_id);
                 $atasanManual = $user->tanggapanAtasanManual();
                 $atasanLabel = $atasanFb?->recommendationLabel() ?? $atasanEval?->recommendationLabel();
+                $atasanSource = $atasanFb ?? $atasanEval;
             }
+
+            // Nominal kenaikan gaji dari rekomendasi Atasan Penilai; hanya
+            // terisi kalau rekomendasinya memuat "kenaikan_gaji".
+            $kenaikanGaji = ($atasanSource
+                && in_array('kenaikan_gaji', $atasanSource->recommendationList(), true)
+                && $atasanSource->kenaikan_gaji_amount)
+                ? (int) $atasanSource->kenaikan_gaji_amount
+                : null;
 
             $rekomPenilai = $penilaiEval
                 ? $penilaiEval->recommendationLabel()
@@ -1049,18 +1064,25 @@ class HrdController extends Controller
             $sheet->setCellValueExplicit("H{$r}", $rekomPenilai, DataType::TYPE_STRING);
             $sheet->setCellValueExplicit("I{$r}", $rekomAtasan, DataType::TYPE_STRING);
 
-            $sheet->setCellValue("J{$r}", (int) $user->jumlah_sakit);
-            $sheet->setCellValue("K{$r}", (int) $user->jumlah_izin);
-            $sheet->setCellValue("L{$r}", (int) $user->jumlah_alpa);
-            $sheet->setCellValue("M{$r}", (int) $user->jumlah_terlambat);
-            $sheet->setCellValue("N{$r}", (int) $user->menit_terlambat);
+            if ($kenaikanGaji !== null) {
+                $sheet->setCellValue("J{$r}", $kenaikanGaji);
+                $sheet->getStyle("J{$r}")->getNumberFormat()->setFormatCode('"Rp" #,##0');
+            }
+
+            $sheet->setCellValue("K{$r}", (int) $user->jumlah_sakit);
+            $sheet->setCellValue("L{$r}", (int) $user->jumlah_izin);
+            $sheet->setCellValue("M{$r}", (int) $user->jumlah_alpa);
+            $sheet->setCellValue("N{$r}", (int) $user->jumlah_terlambat);
+            $sheet->setCellValue("O{$r}", (int) $user->menit_terlambat);
 
             if ($user->tanggal_masuk) {
                 $masuk = \Carbon\Carbon::parse($user->tanggal_masuk);
-                $sheet->setCellValue("O{$r}", \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel($masuk->startOfDay()));
-                $sheet->getStyle("O{$r}")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
-                $sheet->setCellValueExplicit("P{$r}", $this->lamaKerjaLabel($masuk), DataType::TYPE_STRING);
+                $sheet->setCellValue("P{$r}", \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel($masuk->startOfDay()));
+                $sheet->getStyle("P{$r}")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
+                $sheet->setCellValueExplicit("Q{$r}", $this->lamaKerjaLabel($masuk), DataType::TYPE_STRING);
             }
+
+            $sheet->setCellValueExplicit("R{$r}", (string) ($statusByUser[$user->id] ?? '-'), DataType::TYPE_STRING);
         }
 
         $lastRow = max($r, 1);
@@ -1070,10 +1092,10 @@ class HrdController extends Controller
         ]);
         $sheet->getStyle("A2:{$lastCol}{$lastRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getStyle("G2:G{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle("J2:P{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("J2:Q{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         $widths = ['A' => 18, 'B' => 20, 'C' => 30, 'D' => 24, 'E' => 22, 'F' => 22,
-                   'G' => 14, 'H' => 26, 'I' => 28, 'J' => 8, 'K' => 8, 'L' => 8, 'M' => 11, 'N' => 14, 'O' => 15, 'P' => 18];
+                   'G' => 14, 'H' => 26, 'I' => 28, 'J' => 16, 'K' => 8, 'L' => 8, 'M' => 8, 'N' => 11, 'O' => 14, 'P' => 15, 'Q' => 18, 'R' => 34];
         foreach ($widths as $letter => $width) {
             $sheet->getColumnDimension($letter)->setWidth($width);
         }
