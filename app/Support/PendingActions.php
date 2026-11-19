@@ -168,14 +168,44 @@ class PendingActions
      */
     private static function forHrd(): array
     {
-        $employeePending = Evaluation::whereNotNull('employee_response')
+        // Hanya hitung yang BENAR-BENAR bisa ditandatangani HRD sekarang -
+        // syaratnya sama dengan HrdController::signAsHrd()/signAsHrdOfficial()
+        // & tombol di admin.detail: baris penilaian utama (Penilai langsung),
+        // pegawai/pejabat sudah menanggapi & tanda tangan (kecuali mode
+        // manual), dan checklist pertemuan tahun ini sudah lengkap. Kalau
+        // tidak, badge menyala tapi halaman detail menolak tanda tangan
+        // ("checklist belum lengkap").
+        $employeePending = Evaluation::with('employee')
+            ->whereNotNull('employee_response')
             ->whereNull('hrd_id')
             ->tahunAktif()
+            ->get()
+            ->filter(function ($evaluation) {
+                $employee = $evaluation->employee;
+
+                return $employee
+                    && $evaluation->official_id === $employee->supervisor_id
+                    && (! empty($evaluation->employee_signature)
+                        || $employee->penilaianUtamaManual()
+                        || $employee->tanggapanAtasanManual())
+                    && $employee->checklistPertemuanLengkap((int) $evaluation->tahun);
+            })
             ->count();
 
-        $officialPending = OfficialEvaluation::whereNotNull('employee_response')
+        $officialPending = OfficialEvaluation::with('official')
+            ->whereNotNull('employee_response')
             ->whereNull('hrd_id')
             ->tahunAktif()
+            ->get()
+            ->filter(function ($evaluation) {
+                $official = $evaluation->official;
+
+                return $official
+                    && $evaluation->supervisor_id === $official->supervisor_id
+                    && (! empty($evaluation->employee_signature)
+                        || $official->tanggapanPenilaiPejabatManual())
+                    && $official->checklistPertemuanPejabatLengkap((int) $evaluation->tahun);
+            })
             ->count();
 
         // Permintaan kode pertemuan yang kedua pihaknya sudah minta
