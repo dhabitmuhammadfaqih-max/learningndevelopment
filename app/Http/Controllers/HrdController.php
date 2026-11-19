@@ -130,8 +130,13 @@ class HrdController extends Controller
         // Evaluation-nya ada, TANPA menunggu tanda tangan pegawai dulu -
         // jadi dihitung "siap tanda tangan" cukup dari
         // primary_evaluation_count, bukan primary_evaluation_employee_signed_count.
-        $employeeReadyToSignCount = $employees->filter(function ($employee) {
+        $employeeReadyToSignCount = $employees->filter(function ($employee) use ($tahun) {
             if ($employee->primary_evaluation_hrd_signed_count > 0) {
+                return false;
+            }
+
+            // Checklist pertemuan wajib lengkap juga - lihat signAsHrd().
+            if (! $employee->checklistPertemuanLengkap($tahun)) {
                 return false;
             }
 
@@ -197,8 +202,13 @@ class HrdController extends Controller
         // OfficialEvaluation-nya ada, TANPA menunggu tanda tangan pejabat
         // dulu - jadi dihitung "siap tanda tangan" cukup dari
         // official_evaluation_count, bukan official_evaluation_employee_signed_count.
-        $officialReadyToSignCount = $officials->filter(function ($official) {
+        $officialReadyToSignCount = $officials->filter(function ($official) use ($tahun) {
             if ($official->official_evaluation_hrd_signed_count > 0) {
+                return false;
+            }
+
+            // Checklist pertemuan wajib lengkap juga - lihat signAsHrdOfficial().
+            if (! $official->checklistPertemuanPejabatLengkap($tahun)) {
                 return false;
             }
 

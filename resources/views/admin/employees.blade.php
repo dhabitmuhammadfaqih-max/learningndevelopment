@@ -89,10 +89,16 @@
                 // bukan primary_evaluation_employee_signed_count.
                 $manualBypassSign = $employee->penilaianUtamaManual() || $employee->tanggapanAtasanManual();
                 $hrdAlreadySigned = $employee->primary_evaluation_hrd_signed_count > 0;
-                $canHrdSign = ! $hrdAlreadySigned
+                $signSyaratTerpenuhi = ! $hrdAlreadySigned
                     && ($manualBypassSign
                         ? $employee->primary_evaluation_count > 0
                         : $employee->primary_evaluation_employee_signed_count > 0);
+                // Checklist pertemuan (Pegawai & Penilai) juga wajib lengkap
+                // - sama dengan HrdController::signAsHrd() & tombol di
+                // admin.detail - supaya label "Siap" tidak menyesatkan.
+                $checklistSignOk = $employee->checklistPertemuanLengkap($tahun);
+                $canHrdSign = $signSyaratTerpenuhi && $checklistSignOk;
+                $menungguChecklistSign = $signSyaratTerpenuhi && ! $checklistSignOk;
 
                 // Checklist "sudah bertemu & evaluasi" dari pegawai & penilai
                 // juga harus lengkap - lihat User::checklistPertemuanLengkap()
@@ -158,6 +164,8 @@
                         <span class="pdf-badge pdf-badge-ready">✓ Sudah Ditandatangani HRD</span>
                     @elseif($canHrdSign)
                         <span class="pdf-badge pdf-badge-ready">✓ Siap Ditandatangani HRD</span>
+                    @elseif($menungguChecklistSign)
+                        <span class="pdf-badge pdf-badge-not-ready">Menunggu Checklist Pertemuan</span>
                     @else
                         <span class="pdf-badge pdf-badge-not-ready">Belum Siap Ditandatangani HRD</span>
                     @endif

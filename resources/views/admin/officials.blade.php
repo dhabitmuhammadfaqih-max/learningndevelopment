@@ -79,10 +79,15 @@
                 // manual tapi belum ada baris sama sekali, belum ada yang
                 // bisa ditandatangani sampai penilai mengisi datanya.
                 $hrdAlreadySignedOfficial = $official->official_evaluation_hrd_signed_count > 0;
-                $canHrdSignOfficial = ! $hrdAlreadySignedOfficial
+                $signSyaratTerpenuhiOfficial = ! $hrdAlreadySignedOfficial
                     && ($penilaiManual
                         ? $official->official_evaluation_count > 0
                         : $official->official_evaluation_employee_signed_count > 0);
+                // Checklist pertemuan (Pejabat & Atasan) juga wajib lengkap -
+                // lihat HrdController::signAsHrdOfficial().
+                $checklistSignOkOfficial = $official->checklistPertemuanPejabatLengkap($tahun);
+                $canHrdSignOfficial = $signSyaratTerpenuhiOfficial && $checklistSignOkOfficial;
+                $menungguChecklistSignOfficial = $signSyaratTerpenuhiOfficial && ! $checklistSignOkOfficial;
 
                 // Pejabat wajib mengisi tanggapan atas penilaiannya sendiri
                 // (employee_response) sebelum PDF boleh dicetak - lihat
@@ -146,6 +151,8 @@
                         <span class="pdf-badge pdf-badge-ready">✓ Sudah Ditandatangani HRD</span>
                     @elseif($canHrdSignOfficial)
                         <span class="pdf-badge pdf-badge-ready">✓ Siap Ditandatangani HRD</span>
+                    @elseif($menungguChecklistSignOfficial)
+                        <span class="pdf-badge pdf-badge-not-ready">Menunggu Checklist Pertemuan</span>
                     @else
                         <span class="pdf-badge pdf-badge-not-ready">Belum Siap Ditandatangani HRD</span>
                     @endif
