@@ -192,9 +192,12 @@
 
                     @php
                         // Tanggapan terkunci begitu HRD tanda tangan ATAU pegawai
-                        // sudah mencentang checklist pertemuan (tahun penilaian ini).
+                        // sudah mencentang checklist pertemuan (tahun penilaian ini)
+                        // DAN tanggapannya sudah ada. Yang sudah centang tapi belum
+                        // menanggapi tetap boleh mengirim tanggapan pertamanya.
                         $tanggapanTerkunciHrd = (bool) $myEvaluation->hrd_signature;
-                        $tanggapanTerkunciChecklist = auth()->user()->pegawaiSudahKonfirmasiPertemuan((int) $myEvaluation->tahun);
+                        $tanggapanTerkunciChecklist = ! empty($myEvaluation->employee_response)
+                            && auth()->user()->pegawaiSudahKonfirmasiPertemuan((int) $myEvaluation->tahun);
                         $tanggapanTerkunci = $tanggapanTerkunciHrd || $tanggapanTerkunciChecklist;
                     @endphp
                     <div class="mt-6 pt-6 border-t border-slate-100" x-data="{ editing: false }">

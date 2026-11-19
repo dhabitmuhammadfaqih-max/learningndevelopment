@@ -372,8 +372,13 @@ class EmployeeController extends Controller
 
         // Alur: tanggapan dulu -> checklist pertemuan. Begitu pegawai
         // mencentang checklist pertemuan (untuk tahun penilaian ini),
-        // tanggapan terkunci - lihat User::tanggapanPenilaianLengkap().
-        if (Auth::user()->pegawaiSudahKonfirmasiPertemuan((int) $evaluation->tahun)) {
+        // tanggapan yang SUDAH ADA terkunci - lihat
+        // User::tanggapanPenilaianLengkap(). Pegawai yang sudah mencentang
+        // checklist tapi BELUM pernah menanggapi tetap boleh mengirim
+        // tanggapan pertamanya (kalau tidak, penilaiannya macet dan HRD tidak
+        // bisa menandatangani).
+        if (! empty($evaluation->employee_response)
+            && Auth::user()->pegawaiSudahKonfirmasiPertemuan((int) $evaluation->tahun)) {
             return back()->with(
                 'error',
                 'Tanggapan Anda sudah terkunci karena checklist pertemuan & evaluasi sudah dicentang dan tidak bisa diubah lagi.'
