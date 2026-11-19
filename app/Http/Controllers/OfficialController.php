@@ -130,9 +130,7 @@ class OfficialController extends Controller
                 // supaya tombol "Beri Tanggapan" di dashboard ikut
                 // menunjukkan status terkunci begitu pegawai sudah tanda
                 // tangan, bukan cuma diblokir di server saja.
-                // with('official') = nama Penilai, dipakai di ringkasan
-                // penilaian di dashboard (Atasan Penilai).
-                $query->with('official')->tahunAktif();
+                $query->tahunAktif();
             }])
             ->get();
 
@@ -595,8 +593,14 @@ class OfficialController extends Controller
     {
         $employee = User::where('role', 'pegawai')->findOrFail($id);
 
-        if (! $this->canEvaluate($employee)) {
-            abort(403, 'Anda bukan penilai yang ditugaskan untuk pegawai ini.');
+        // Boleh dibuka oleh Penilai langsung ATAU Atasan Penilai pegawai ini
+        // (users.atasan_pejabat_id) - Atasan Penilai membacanya sebelum memberi
+        // tanggapan. Read-only, jadi tidak ada yang bisa diubah dari sini.
+        $sebagaiAtasan = ! $this->canEvaluate($employee)
+            && (int) $employee->atasan_pejabat_id === (int) Auth::id();
+
+        if (! $this->canEvaluate($employee) && ! $sebagaiAtasan) {
+            abort(403, 'Anda bukan penilai atau atasan penilai yang ditugaskan untuk pegawai ini.');
         }
 
         $tahun = \App\Support\ActivePeriod::year();
@@ -638,7 +642,8 @@ class OfficialController extends Controller
             'minKorelasi',
             'evaluations',
             'atasanFeedback',
-            'atasanFeedbackDitutup'
+            'atasanFeedbackDitutup',
+            'sebagaiAtasan'
         ));
     }
 

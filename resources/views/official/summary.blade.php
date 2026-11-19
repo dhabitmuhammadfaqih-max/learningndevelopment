@@ -35,10 +35,10 @@
     @endphp
 
     <div class="flex items-center justify-between gap-3 mb-5 print:hidden">
-        <a href="{{ route('official.employee', $employee->id) }}"
+        <a href="{{ ($sebagaiAtasan ?? false) ? route('official.dashboard') : route('official.employee', $employee->id) }}"
            class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800 transition">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6"/></svg>
-            Kembali ke Penilaian
+            {{ ($sebagaiAtasan ?? false) ? 'Kembali ke Dashboard' : 'Kembali ke Penilaian' }}
         </a>
         <button type="button" onclick="window.print()"
                 class="text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl px-4 py-2 hover:bg-slate-50 transition">
