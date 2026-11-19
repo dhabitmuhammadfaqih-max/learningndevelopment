@@ -138,7 +138,8 @@
                         {{-- Username --}}
                         <div>
                             <label for="username" class="block text-xs font-semibold text-[#525252] mb-1.5">
-                                Username atau NIK
+                                Username
+                                <span class="font-normal text-[#A3A3A3]">(nama lengkap, huruf kecil semua, spasi menggunakan underscore)</span>
                             </label>
                             <div class="flex items-center gap-3 border border-[#E5E5E5] rounded-xl px-4 py-3
                                         bg-[#FAFAFA] focus-within:bg-white focus-within:border-blue-600
@@ -154,7 +155,7 @@
                                     required
                                     autofocus
                                     autocomplete="username"
-                                    placeholder="username atau NIK"
+                                    placeholder="contoh: budi_santoso"
                                     class="w-full bg-transparent border-0 text-[#171717] placeholder-[#A3A3A3] text-sm focus:outline-none focus:ring-0 focus:border-0 p-0"
                                 />
                             </div>
@@ -165,6 +166,7 @@
                         <div>
                             <label for="password" class="block text-xs font-semibold text-[#525252] mb-1.5">
                                 Password
+                                <span class="font-normal text-[#A3A3A3]">(masukan password terbaru)</span>
                             </label>
                             <div class="flex items-center gap-3 border border-[#E5E5E5] rounded-xl px-4 py-3
                                         bg-[#FAFAFA] focus-within:bg-white focus-within:border-blue-600
@@ -178,7 +180,7 @@
                                     name="password"
                                     required
                                     autocomplete="current-password"
-                                    placeholder="nik kamu"
+                                    placeholder="password terbaru"
                                     class="w-full bg-transparent border-0 text-[#171717] placeholder-[#A3A3A3] text-sm focus:outline-none focus:ring-0 focus:border-0 p-0"
                                 />
                                 <button type="button" @click="show = !show" aria-label="Toggle password visibility"
