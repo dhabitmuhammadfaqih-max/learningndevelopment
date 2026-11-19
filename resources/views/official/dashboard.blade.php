@@ -525,6 +525,49 @@
                                         <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">&#128274; Terkunci (sudah tanda tangan)</span>
                                     @endif
                                 </div>
+
+                                {{-- Ringkasan penilaian dari Penilai, supaya Atasan Penilai
+                                     bisa membacanya sebelum memberi tanggapan. --}}
+                                @if ($employeeEvalTahunIni)
+                                    @php
+                                        $ringkasKenaikan = in_array('kenaikan_gaji', $employeeEvalTahunIni->recommendationList(), true)
+                                            && $employeeEvalTahunIni->kenaikan_gaji_amount
+                                            ? 'Rp ' . number_format((int) $employeeEvalTahunIni->kenaikan_gaji_amount, 0, ',', '.')
+                                            : null;
+                                    @endphp
+                                    <details class="mt-3 group">
+                                        <summary class="cursor-pointer select-none text-xs font-semibold text-blue-600 hover:text-blue-700">
+                                            Lihat ringkasan penilaian Penilai
+                                        </summary>
+                                        <div class="mt-2 rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs text-slate-600 space-y-2">
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                                                <p><span class="text-slate-400">Penilai:</span> <span class="font-semibold text-slate-700">{{ $employeeEvalTahunIni->official?->name ?? '-' }}</span></p>
+                                                <p><span class="text-slate-400">Skor akhir:</span> <span class="font-semibold text-slate-700">{{ \App\Models\Evaluation::skorDenganMutu($employeeEvalTahunIni->score) }}</span></p>
+                                                <p class="sm:col-span-2"><span class="text-slate-400">Rekomendasi Penilai:</span> <span class="font-semibold text-slate-700">{{ $employeeEvalTahunIni->recommendationLabel() }}</span></p>
+                                                @if ($ringkasKenaikan)
+                                                    <p class="sm:col-span-2"><span class="text-slate-400">Kenaikan gaji (usulan Penilai):</span> <span class="font-semibold text-slate-700">{{ $ringkasKenaikan }}</span></p>
+                                                @endif
+                                                <p class="sm:col-span-2"><span class="text-slate-400">Teguran:</span> <span class="font-semibold text-slate-700">{{ $employeeEvalTahunIni->teguranRingkas() }}</span></p>
+                                            </div>
+
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 pt-2 border-t border-slate-100">
+                                                @foreach (\App\Models\Evaluation::LABELS as $aspek => $labelAspek)
+                                                    <p class="flex justify-between gap-3">
+                                                        <span class="text-slate-400 truncate">{{ $labelAspek }}</span>
+                                                        <span class="font-semibold text-slate-700">{{ $employeeEvalTahunIni->{$aspek} ?? '-' }}</span>
+                                                    </p>
+                                                @endforeach
+                                            </div>
+
+                                            @if ($employeeEvalTahunIni->feedback)
+                                                <div class="pt-2 border-t border-slate-100">
+                                                    <p class="text-slate-400 mb-0.5">Catatan Penilai</p>
+                                                    <p class="whitespace-pre-line text-slate-700">{{ $employeeEvalTahunIni->feedback }}</p>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </details>
+                                @endif
                             </div>
                         </div>
 

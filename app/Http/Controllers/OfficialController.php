@@ -130,7 +130,9 @@ class OfficialController extends Controller
                 // supaya tombol "Beri Tanggapan" di dashboard ikut
                 // menunjukkan status terkunci begitu pegawai sudah tanda
                 // tangan, bukan cuma diblokir di server saja.
-                $query->tahunAktif();
+                // with('official') = nama Penilai, dipakai di ringkasan
+                // penilaian di dashboard (Atasan Penilai).
+                $query->with('official')->tahunAktif();
             }])
             ->get();
 
