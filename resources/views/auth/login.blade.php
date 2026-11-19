@@ -155,7 +155,7 @@
                                     required
                                     autofocus
                                     autocomplete="username"
-                                    placeholder="contoh: budi_santoso"
+                                    placeholder="contoh: nama_lengkap"
                                     class="w-full bg-transparent border-0 text-[#171717] placeholder-[#A3A3A3] text-sm focus:outline-none focus:ring-0 focus:border-0 p-0"
                                 />
                             </div>
