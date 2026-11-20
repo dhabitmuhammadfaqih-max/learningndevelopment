@@ -298,7 +298,9 @@
                                 $evalFormId = 'form-eval-response-' . $evaluation->id;
                                 $canRespondEvaluation = \App\Models\OfficialSupervisorFeedback::where('official_id', auth()->id())
                                     ->where('tahun', $evaluation->tahun)
-                                    ->exists();
+                                    ->exists()
+                                    // Atasan Penilai menilai manual di luar aplikasi -> tidak ditunggu.
+                                    || auth()->user()->atasanPenilaiPejabatManual();
                             @endphp
 
                             @if (! $canRespondEvaluation)

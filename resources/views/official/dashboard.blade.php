@@ -277,7 +277,14 @@
                                            class="text-center rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold px-4 py-2.5 hover:bg-slate-200 transition">
                                             Lihat Penilaian
                                         </a>
-                                    @elseif (! $pejabatAlreadyEvaluated && ! $pejabatReadyToEvaluate)
+                                    @elseif ($pejabatAlreadyEvaluated)
+                                        {{-- Sudah dinilai: tombol jadi "Lihat Penilaian" (bukan "Nilai
+                                             Pejabat" lagi), sama seperti di daftar pegawai. --}}
+                                        <a href="{{ route('supervisor.official', $pejabat->id) }}"
+                                           class="text-center rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold px-4 py-2.5 hover:bg-slate-200 transition">
+                                            Lihat Penilaian
+                                        </a>
+                                    @elseif (! $pejabatReadyToEvaluate)
                                         {{-- Belum boleh MENILAI, tapi atasan boleh membuka halamannya untuk
                                              melihat status korelasi. Form penilaian di sana tetap terkunci. --}}
                                         <a href="{{ route('supervisor.official', $pejabat->id) }}"

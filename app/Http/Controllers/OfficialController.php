@@ -446,7 +446,9 @@ class OfficialController extends Controller
             ->where('tahun', $evaluation->tahun)
             ->exists();
 
-        if (! $atasanPenilaiSudahMenanggapi) {
+        // Kecuali Atasan Penilai-nya menilai secara manual di luar aplikasi -
+        // dia tidak akan pernah mengisi tanggapan lewat sistem.
+        if (! $atasanPenilaiSudahMenanggapi && ! Auth::user()->atasanPenilaiPejabatManual()) {
             return back()->with(
                 'error',
                 'Anda belum dapat mengisi tanggapan. Tanggapan dari Atasan Penilai belum diselesaikan.'

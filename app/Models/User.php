@@ -717,7 +717,25 @@ class User extends Authenticatable
      */
     public function checklistPertemuanPejabatBolehDiisi(): bool
     {
-        return $this->siapDinilaiPenilaiPejabat() && $this->atasanPenilaiPejabatSudahMenanggapi();
+        return $this->siapDinilaiPenilaiPejabat() && (
+            $this->atasanPenilaiPejabatSudahMenanggapi()
+            // Atau: Atasan Penilai (users.atasan_penilai_pejabat_id) pejabat
+            // ini menilai secara manual - dia tidak akan pernah mengisi
+            // OfficialSupervisorFeedback lewat sistem, jadi checklist tidak
+            // boleh terkunci menunggu itu selamanya (sama seperti versi
+            // pegawai, lihat checklistPertemuanBolehDiisi()).
+            || $this->atasanPenilaiPejabatManual()
+        );
+    }
+
+    /**
+     * True kalau Atasan Penilai (users.atasan_penilai_pejabat_id) pejabat
+     * ini menilai secara manual di luar aplikasi (flag menilai_secara_manual
+     * di akun atasan itu). Bagian "atasan" dari tanggapanPenilaiPejabatManual().
+     */
+    public function atasanPenilaiPejabatManual(): bool
+    {
+        return (bool) ($this->atasanPenilaiPejabat && $this->atasanPenilaiPejabat->menilaiSecaraManual());
     }
 
     /**
