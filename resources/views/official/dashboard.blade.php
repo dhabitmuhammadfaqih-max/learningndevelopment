@@ -491,7 +491,24 @@
                     </p>
 
                     <div class="space-y-3" id="list-atasan-penilai">
-                        @foreach ($atasanPenilaiEmployees as $i => $employee)
+                        @php
+                            // Kelompokkan per unit kerja kalau ada lebih dari 1 unit, supaya
+                            // tidak campur. Kalau cuma 1 unit, tampil seperti biasa tanpa judul.
+                            $unitGroups = $atasanPenilaiEmployees->groupBy(fn ($x) => $x->unit_kerja ?: 'Tanpa Unit')->sortKeys();
+                            $unitGrouped = $unitGroups->count() > 1;
+                            $unitIdx = -1;
+                        @endphp
+                        @foreach ($unitGroups as $unitName => $unitItems)
+                            @if ($unitGrouped)
+                                <div data-unit-group class="space-y-3 pt-1">
+                                    <div class="flex items-center gap-2 pt-1">
+                                        <span class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ $unitName }}</span>
+                                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">{{ $unitItems->count() }}</span>
+                                        <span class="flex-1 border-t border-slate-100"></span>
+                                    </div>
+                            @endif
+                        @foreach ($unitItems as $employee)
+                            @php $i = ++$unitIdx; @endphp
                             <div class="dashboard-searchable flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl border border-slate-100 hover:border-blue-100 hover:bg-blue-50/30 transition" data-name="{{ mb_strtolower($employee->name) }}">
                                 <div class="flex items-center gap-4 flex-1 min-w-0">
                                     <div class="w-12 h-12 rounded-2xl shrink-0 grid place-items-center text-white font-bold text-sm {{ $palettes[$i % count($palettes)] }}">
@@ -569,6 +586,10 @@
                         </a>
                             </div>
                         @endforeach
+                            @if ($unitGrouped)
+                                </div>
+                            @endif
+                        @endforeach
 
                         <p class="hidden text-sm text-slate-400 py-2" data-role="no-result">Tidak ada pegawai yang cocok dengan pencarian.</p>
                     </div>
@@ -587,7 +608,22 @@
                     </div>
 
                     <div class="space-y-3" id="list-atasan-penilai-pejabat">
-                        @foreach ($atasanPenilaiPejabatList as $i => $pejabat)
+                        @php
+                            $unitGroups = $atasanPenilaiPejabatList->groupBy(fn ($x) => $x->unit_kerja ?: 'Tanpa Unit')->sortKeys();
+                            $unitGrouped = $unitGroups->count() > 1;
+                            $unitIdx = -1;
+                        @endphp
+                        @foreach ($unitGroups as $unitName => $unitItems)
+                            @if ($unitGrouped)
+                                <div data-unit-group class="space-y-3 pt-1">
+                                    <div class="flex items-center gap-2 pt-1">
+                                        <span class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ $unitName }}</span>
+                                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">{{ $unitItems->count() }}</span>
+                                        <span class="flex-1 border-t border-slate-100"></span>
+                                    </div>
+                            @endif
+                        @foreach ($unitItems as $pejabat)
+                            @php $i = ++$unitIdx; @endphp
                             <div class="dashboard-searchable flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl border border-slate-100 hover:border-blue-100 hover:bg-blue-50/30 transition" data-name="{{ mb_strtolower($pejabat->name) }}">
                                 <div class="flex items-center gap-4 flex-1 min-w-0">
                                     <div class="w-12 h-12 rounded-2xl shrink-0 grid place-items-center text-white font-bold text-sm {{ $palettes[$i % count($palettes)] }}">
@@ -654,6 +690,10 @@
                             </button>
                         @endif
                             </div>
+                        @endforeach
+                            @if ($unitGrouped)
+                                </div>
+                            @endif
                         @endforeach
 
                         <p class="hidden text-sm text-slate-400 py-2" data-role="no-result">Tidak ada pejabat yang cocok dengan pencarian.</p>
@@ -914,6 +954,12 @@
                         const match = !query || (item.dataset.name || '').includes(query);
                         item.classList.toggle('hidden', !match);
                         if (match) visibleCount++;
+                    });
+
+                    // Sembunyikan judul unit yang semua anggotanya tersaring.
+                    list.querySelectorAll('[data-unit-group]').forEach(function (group) {
+                        const adaYangTampil = group.querySelector('.dashboard-searchable:not(.hidden)');
+                        group.classList.toggle('hidden', !adaYangTampil);
                     });
 
                     const noResult = list.querySelector('[data-role="no-result"]');
