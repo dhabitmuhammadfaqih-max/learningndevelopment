@@ -19,11 +19,53 @@ class NotificationController extends Controller
      */
     public function index(Request $request)
     {
-        $notifications = Notification::forUser($request->user()->id)
-            ->latest()
-            ->paginate(20);
+        $query = Notification::forUser($request->user()->id)->latest();
 
-        return view('notifications.index', compact('notifications'));
+        // Filter hanya untuk HRD (pencarian teks, status baca, rentang
+        // tanggal). Role lain selalu melihat daftar penuh seperti biasa.
+        $isHrd = $request->user()->role === 'hrd';
+        $filters = ['q' => '', 'status' => '', 'dari' => '', 'sampai' => ''];
+
+        if ($isHrd) {
+            $filters['q']      = trim((string) $request->query('q', ''));
+            $filters['status'] = in_array($request->query('status'), ['belum', 'sudah'], true)
+                ? $request->query('status')
+                : '';
+            $filters['dari']   = $this->validDate($request->query('dari'));
+            $filters['sampai'] = $this->validDate($request->query('sampai'));
+
+            if ($filters['q'] !== '') {
+                $like = '%' . addcslashes($filters['q'], '\\%_') . '%';
+                $query->where(function ($q) use ($like) {
+                    $q->where('title', 'like', $like)->orWhere('body', 'like', $like);
+                });
+            }
+
+            if ($filters['status'] === 'belum') {
+                $query->whereNull('read_at');
+            } elseif ($filters['status'] === 'sudah') {
+                $query->whereNotNull('read_at');
+            }
+
+            if ($filters['dari'] !== '') {
+                $query->whereDate('created_at', '>=', $filters['dari']);
+            }
+            if ($filters['sampai'] !== '') {
+                $query->whereDate('created_at', '<=', $filters['sampai']);
+            }
+        }
+
+        $notifications = $query->paginate(20)->withQueryString();
+
+        return view('notifications.index', compact('notifications', 'isHrd', 'filters'));
+    }
+
+    /** Tanggal Y-m-d yang valid, selain itu string kosong. */
+    private function validDate($value): string
+    {
+        $value = (string) $value;
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) && strtotime($value) !== false ? $value : '';
     }
 
     /**
