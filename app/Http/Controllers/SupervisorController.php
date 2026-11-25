@@ -114,7 +114,7 @@ class SupervisorController extends Controller
         }
 
         // Atasan hanya boleh mulai menilai kalau pejabat ini sudah
-        // menerima minimal MIN_TANGGAPAN_KORELASI_PEJABAT (3) tanggapan
+        // menerima minimal MIN_TANGGAPAN_KORELASI_PEJABAT (1) tanggapan
         // korelasi dari pejabat lain, DAN HRD sudah mengisi data
         // kehadiran - sama pola-nya seperti syarat menilai pegawai
         // (lihat OfficialController::evaluate() / User::siapDinilaiPenilai()).

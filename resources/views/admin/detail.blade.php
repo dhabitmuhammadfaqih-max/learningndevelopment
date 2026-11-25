@@ -658,8 +658,8 @@
 
 
 @php
-    // Minimal 3 korelasi TIDAK berlaku untuk akun dengan flag is_spg (opsional).
-    $korelasiOk = $employee->is_spg || $feedbacks->count() >= 3;
+    // Minimal korelasi (User::MIN_TANGGAPAN_KORELASI) TIDAK berlaku untuk akun dengan flag is_spg (opsional).
+    $korelasiOk = $employee->is_spg || $feedbacks->count() >= \App\Models\User::MIN_TANGGAPAN_KORELASI;
     // Tanggapan Atasan TIDAK wajib kalau akun ini ditandai
     // tanggapan_atasan_manual - atasan akan mengisinya manual di luar
     // sistem (lihat User::tanggapanAtasanManual()).
@@ -683,7 +683,7 @@
     $pdfItems = [
         [
             'key'    => 'korelasi',
-            'label'  => $employee->is_spg ? 'Tanggapan korelasi (opsional untuk SPG)' : 'Minimal 3 tanggapan korelasi',
+            'label'  => $employee->is_spg ? 'Tanggapan korelasi (opsional untuk SPG)' : 'Minimal ' . \App\Models\User::MIN_TANGGAPAN_KORELASI . ' tanggapan korelasi',
             'ok'     => $korelasiOk,
             'detail' => $feedbacks->count() . ' tanggapan masuk',
         ],

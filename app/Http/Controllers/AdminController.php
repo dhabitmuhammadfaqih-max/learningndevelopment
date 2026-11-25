@@ -737,10 +737,10 @@ class AdminController extends Controller
             ->with('reviewer')
             ->get();
 
-        if (!$employee->is_spg && $feedbacks->count() < 3) {
+        if (!$employee->is_spg && $feedbacks->count() < \App\Models\User::MIN_TANGGAPAN_KORELASI) {
             return back()->with(
                 'error',
-                'PDF belum dapat dibuat. Minimal 3 tanggapan korelasi diperlukan.'
+                'PDF belum dapat dibuat. Minimal ' . \App\Models\User::MIN_TANGGAPAN_KORELASI . ' tanggapan korelasi diperlukan.'
             );
         }
 

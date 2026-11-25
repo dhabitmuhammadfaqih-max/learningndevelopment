@@ -44,9 +44,9 @@ trait ManagesKorelasi
 
     /**
      * Jumlah minimal korelasi (pemberi tanggapan) yang harus dipilih:
-     * - PEGAWAI  : User::MIN_TANGGAPAN_KORELASI (3), kecuali akun SPG
+     * - PEGAWAI  : User::MIN_TANGGAPAN_KORELASI (1), kecuali akun SPG
      *              (korelasi opsional).
-     * - PEJABAT  : User::MIN_TANGGAPAN_KORELASI_PEJABAT (3).
+     * - PEJABAT  : User::MIN_TANGGAPAN_KORELASI_PEJABAT (1).
      * Sama dengan syarat tanggapan yang harus diterima sebelum boleh
      * dinilai. Dibatasi jumlah kandidat yang ada supaya syarat tidak
      * mustahil dipenuhi.
@@ -312,7 +312,7 @@ trait ManagesKorelasi
 
         $finalIds = $validIds->merge($lockedIds)->unique()->values();
 
-        // Penilai wajib menunjuk minimal 3 korelasi untuk pegawai (kecuali
+        // Penilai wajib menunjuk minimal 1 korelasi untuk pegawai (kecuali
         // SPG) - lihat minKorelasiFor().
         $minKorelasi = $this->minKorelasiFor($subject, $targetRole);
         if ($finalIds->count() < $minKorelasi) {

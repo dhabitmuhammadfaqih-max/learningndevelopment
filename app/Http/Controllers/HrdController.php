@@ -115,7 +115,7 @@ class HrdController extends Controller
                 || $employee->supervisor_feedbacks_count > 0
                 || $employee->tanggapanAtasanManual();
 
-            return ($employee->is_spg || $employee->feedbacks_received_count >= 3)
+            return ($employee->is_spg || $employee->feedbacks_received_count >= User::MIN_TANGGAPAN_KORELASI)
                 && $hasPrimaryEvaluation
                 && $hasAtasanEvaluation
                 // Checklist pertemuan pegawai & penilai harus lengkap juga
@@ -3056,10 +3056,10 @@ class HrdController extends Controller
             ->with('reviewer')
             ->get();
 
-        if (!$employee->is_spg && $feedbacks->count() < 3 && ! in_array('korelasi', $bypass, true)) {
+        if (!$employee->is_spg && $feedbacks->count() < User::MIN_TANGGAPAN_KORELASI && ! in_array('korelasi', $bypass, true)) {
             return back()->with(
                 'error',
-                'PDF belum dapat dibuat. Minimal 3 tanggapan korelasi diperlukan.'
+                'PDF belum dapat dibuat. Minimal ' . User::MIN_TANGGAPAN_KORELASI . ' tanggapan korelasi diperlukan.'
             );
         }
 

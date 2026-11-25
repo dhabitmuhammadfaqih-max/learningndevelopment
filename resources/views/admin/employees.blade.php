@@ -104,7 +104,7 @@
                 // juga harus lengkap - lihat User::checklistPertemuanLengkap()
                 // & HrdController::pdf().
                 $isReady =
-                    ($employee->is_spg || $employee->feedbacks_received_count >= 3)
+                    ($employee->is_spg || $employee->feedbacks_received_count >= \App\Models\User::MIN_TANGGAPAN_KORELASI)
                     && $hasPrimaryEvaluation
                     && $hasAtasanEvaluation
                     && $hasEmployeeResponse
