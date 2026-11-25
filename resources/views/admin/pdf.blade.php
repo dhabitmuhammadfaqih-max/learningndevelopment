@@ -558,19 +558,22 @@
         </tr>
 
         {{-- Row 4: Keterangan jabatan --}}
+        {{-- Jarak atas label diperbesar (dan spasi di bawahnya dikurangi
+             dengan jumlah yang sama, tinggi total tetap) supaya label lebih
+             dekat ke tanda tangannya & tidak terbaca milik baris di atasnya. --}}
         <tr>
-            <td style="text-align:center; font-weight:bold; font-size:9px; padding:2px 8px 0 8px;">
-                DIVISI HRD &amp; GA
+            <td style="text-align:center; font-weight:bold; font-size:9px; padding:14px 8px 0 8px;">
+                DEPT. HRD&amp;GA
             </td>
             <td></td>
-            <td style="text-align:center; font-weight:bold; font-size:9px; padding:2px 8px 0 8px;">
+            <td style="text-align:center; font-weight:bold; font-size:9px; padding:14px 8px 0 8px;">
                 KORELASI KERJA
             </td>
         </tr>
 
         {{-- Row 5: Spasi --}}
         <tr>
-            <td colspan="3" style="height:40px;"></td>
+            <td colspan="3" style="height:28px;"></td>
         </tr>
 
         {{-- Row 6: Area tanda tangan bawah --}}
