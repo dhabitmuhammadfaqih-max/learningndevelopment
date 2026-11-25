@@ -974,7 +974,7 @@ class HrdController extends Controller
         })->values();
 
         $users = User::whereIn('id', $rows->pluck('id'))
-            ->with(['atasanPenilaiPejabat'])
+            ->with(['atasanPenilaiPejabat', 'supervisor', 'atasanPejabat'])
             ->orderBy('name')
             ->get();
 
@@ -997,7 +997,8 @@ class HrdController extends Controller
         $sheet->setTitle('Hasil Final ' . $tahun);
 
         $headers = [
-            'Vendor', 'NIK', 'Nama Lengkap', 'Jabatan', 'Departemen', 'Area',
+            'Vendor', 'NIK', 'Nama Lengkap', 'Jabatan', 'Departemen',
+            'Nama Penilai', 'Nama Atasan Penilai',
             'Skor Penilaian', 'Rekomendasi Penilai', 'Kenaikan Gaji Penilai',
             'Rekomendasi Atasan Penilai', 'Kenaikan Gaji Atasan Penilai',
             'Sakit', 'Ijin', 'Alpa', 'Terlambat', 'Menit Keterlambatan',
@@ -1061,35 +1062,40 @@ class HrdController extends Controller
             $sheet->setCellValueExplicit("C{$r}", (string) $user->name, DataType::TYPE_STRING);
             $sheet->setCellValueExplicit("D{$r}", (string) ($user->jabatan ?? ''), DataType::TYPE_STRING);
             $sheet->setCellValueExplicit("E{$r}", (string) ($user->departemen ?? ''), DataType::TYPE_STRING);
-            $sheet->setCellValueExplicit("F{$r}", (string) ($user->unit_kerja ?? ''), DataType::TYPE_STRING);
+            // Nama Penilai = users.supervisor_id; Nama Atasan Penilai = Atasan
+            // Penilai pejabat (atasan_penilai_pejabat_id) atau pegawai
+            // (atasan_pejabat_id).
+            $atasanUser = $user->role === 'pejabat' ? $user->atasanPenilaiPejabat : $user->atasanPejabat;
+            $sheet->setCellValueExplicit("F{$r}", (string) ($user->supervisor?->name ?? ''), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("G{$r}", (string) ($atasanUser?->name ?? ''), DataType::TYPE_STRING);
 
             if ($penilaiEval && $penilaiEval->score !== null) {
-                $sheet->setCellValue("G{$r}", $penilaiEval->score);
+                $sheet->setCellValue("H{$r}", $penilaiEval->score);
             }
 
-            $sheet->setCellValueExplicit("H{$r}", $rekomPenilai, DataType::TYPE_STRING);
-            $sheet->setCellValueExplicit("J{$r}", $rekomAtasan, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("I{$r}", $rekomPenilai, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("K{$r}", $rekomAtasan, DataType::TYPE_STRING);
 
             if ($kenaikanPenilai !== null) {
-                $sheet->setCellValue("I{$r}", $kenaikanPenilai);
-                $sheet->getStyle("I{$r}")->getNumberFormat()->setFormatCode('"Rp" #,##0');
+                $sheet->setCellValue("J{$r}", $kenaikanPenilai);
+                $sheet->getStyle("J{$r}")->getNumberFormat()->setFormatCode('"Rp" #,##0');
             }
             if ($kenaikanAtasan !== null) {
-                $sheet->setCellValue("K{$r}", $kenaikanAtasan);
-                $sheet->getStyle("K{$r}")->getNumberFormat()->setFormatCode('"Rp" #,##0');
+                $sheet->setCellValue("L{$r}", $kenaikanAtasan);
+                $sheet->getStyle("L{$r}")->getNumberFormat()->setFormatCode('"Rp" #,##0');
             }
 
-            $sheet->setCellValue("L{$r}", (int) $user->jumlah_sakit);
-            $sheet->setCellValue("M{$r}", (int) $user->jumlah_izin);
-            $sheet->setCellValue("N{$r}", (int) $user->jumlah_alpa);
-            $sheet->setCellValue("O{$r}", (int) $user->jumlah_terlambat);
-            $sheet->setCellValue("P{$r}", (int) $user->menit_terlambat);
+            $sheet->setCellValue("M{$r}", (int) $user->jumlah_sakit);
+            $sheet->setCellValue("N{$r}", (int) $user->jumlah_izin);
+            $sheet->setCellValue("O{$r}", (int) $user->jumlah_alpa);
+            $sheet->setCellValue("P{$r}", (int) $user->jumlah_terlambat);
+            $sheet->setCellValue("Q{$r}", (int) $user->menit_terlambat);
 
             if ($user->tanggal_masuk) {
                 $masuk = \Carbon\Carbon::parse($user->tanggal_masuk);
-                $sheet->setCellValue("Q{$r}", \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel($masuk->startOfDay()));
-                $sheet->getStyle("Q{$r}")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
-                $sheet->setCellValueExplicit("R{$r}", $this->lamaKerjaLabel($masuk), DataType::TYPE_STRING);
+                $sheet->setCellValue("R{$r}", \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel($masuk->startOfDay()));
+                $sheet->getStyle("R{$r}")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
+                $sheet->setCellValueExplicit("S{$r}", $this->lamaKerjaLabel($masuk), DataType::TYPE_STRING);
             }
         }
 
@@ -1099,11 +1105,11 @@ class HrdController extends Controller
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
         ]);
         $sheet->getStyle("A2:{$lastCol}{$lastRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
-        $sheet->getStyle("G2:G{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle("I2:R{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("H2:H{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("J2:S{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        $widths = ['A' => 18, 'B' => 20, 'C' => 30, 'D' => 24, 'E' => 22, 'F' => 22,
-                   'G' => 14, 'H' => 26, 'I' => 18, 'J' => 28, 'K' => 18, 'L' => 8, 'M' => 8, 'N' => 8, 'O' => 11, 'P' => 14, 'Q' => 15, 'R' => 18];
+        $widths = ['A' => 18, 'B' => 20, 'C' => 30, 'D' => 24, 'E' => 22, 'F' => 28, 'G' => 28,
+                   'H' => 14, 'I' => 26, 'J' => 18, 'K' => 28, 'L' => 18, 'M' => 8, 'N' => 8, 'O' => 8, 'P' => 11, 'Q' => 14, 'R' => 15, 'S' => 18];
         foreach ($widths as $letter => $width) {
             $sheet->getColumnDimension($letter)->setWidth($width);
         }
