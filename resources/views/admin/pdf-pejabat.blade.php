@@ -536,18 +536,19 @@
              tanda tangan HRD/Korelasi di bawahnya; spasi di bawah label tetap
              kecil supaya label dekat dengan tanda tangannya sendiri. --}}
         <tr>
-            <td style="text-align:center; font-weight:bold; font-size:9px; padding:30px 8px 0 8px;">
+            <td style="text-align:center; font-weight:bold; font-size:9px; padding:42px 8px 0 8px;">
                 DEPT. HRD&amp;GA
             </td>
             <td></td>
-            <td style="text-align:center; font-weight:bold; font-size:9px; padding:30px 8px 0 8px;">
+            <td style="text-align:center; font-weight:bold; font-size:9px; padding:42px 8px 0 8px;">
                 KORELASI KERJA
             </td>
         </tr>
 
-        {{-- Row 5: Spasi --}}
+        {{-- Row 5: Spasi. 10px + sisa tinggi sel tanda tangan = sekitar 14px,
+             sama dengan jarak label -> tanda tangan di baris atas. --}}
         <tr>
-            <td colspan="3" style="height:22px;"></td>
+            <td colspan="3" style="height:10px;"></td>
         </tr>
 
         {{-- Row 6: Area tanda tangan bawah --}}
