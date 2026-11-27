@@ -355,6 +355,39 @@
                                 </div>
 
                                 <div class="flex flex-col items-stretch sm:items-end gap-2 shrink-0 w-full sm:w-auto">
+                                    {{-- Checklist Pertemuan & Evaluasi sisi PENILAI. Sama seperti di
+                                         official/dashboard.blade.php - sebelumnya akun pegawai yang
+                                         ditugaskan menilai TIDAK punya checklist ini sama sekali.
+                                         Syarat boleh dicentang: checklistPertemuanPenilaiBolehDiisi()
+                                         (termasuk kalau Atasan Penilai-nya menilai manual). --}}
+                                    @php
+                                        $penilaiSudahCentang = $employee->penilaiSudahKonfirmasiPertemuan();
+                                        $penilaiBolehCentang = $employee->checklistPertemuanPenilaiBolehDiisi();
+                                        $penilaiMeetingRow   = (! $penilaiSudahCentang && $penilaiBolehCentang)
+                                            ? \App\Models\MeetingCode::openFor($employee->id, \App\Models\MeetingCode::CONTEXT_PEGAWAI, \App\Support\ActivePeriod::year())
+                                            : null;
+                                        $penilaiHrdLocked    = $employee->hrdSudahMenandatanganiPenilaian();
+                                    @endphp
+                                    @include('partials.checklist-pertemuan-toggle', [
+                                        'action' => route('official.employee.checklist-pertemuan.toggle', $employee->id),
+                                        'mode' => 'issuer',
+                                        'requestAction' => route('official.employee.meeting-code.request', $employee->id),
+                                        'meetingRow' => $penilaiMeetingRow,
+                                        'counterpartLabel' => 'pegawai yang bersangkutan',
+                                        'checked' => $penilaiSudahCentang,
+                                        'checkedAt' => $employee->penilai_konfirmasi_pertemuan_at,
+                                        'selfieUrl' => $employee->penilai_konfirmasi_pertemuan_selfie ? Storage::disk('private')->url($employee->penilai_konfirmasi_pertemuan_selfie) : null,
+                                        'evidenceType' => $employee->penilai_konfirmasi_pertemuan_evidence_type,
+                                        'meetingMethod' => $employee->penilai_konfirmasi_pertemuan_metode,
+                                        'meetingCode' => $employee->penilai_konfirmasi_pertemuan_kode,
+                                        'checkedLabel' => 'Sudah Bertemu & Evaluasi',
+                                        'uncheckedLabel' => 'Tandai Sudah Bertemu & Evaluasi',
+                                        'boleh' => $penilaiBolehCentang,
+                                        'bolehMessage' => 'Belum bisa memberikan bukti evaluasi. Menunggu siap dinilai & tanggapan Atasan Penilai.',
+                                        'hrdLocked' => $penilaiHrdLocked,
+                                        'hrdLockedMessage' => 'Terkunci - penilaian sudah ditanda-tangani HRD.',
+                                    ])
+
                                     <a href="{{ route('official.employee.korelasi', $employee->id) }}"
                                        class="text-center rounded-xl border border-indigo-200 text-indigo-600 text-sm font-semibold px-4 py-2.5 hover:bg-indigo-50 transition">
                                         Atur Korelasi
