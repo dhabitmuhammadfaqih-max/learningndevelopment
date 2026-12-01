@@ -59,6 +59,11 @@
             'icon'  => 'key',
         ] : null,
         $role === 'hrd' ? [
+            'route' => 'admin.edit-requests',
+            'label' => 'Permintaan Edit',
+            'icon'  => 'key',
+        ] : null,
+        $role === 'hrd' ? [
             'route' => 'admin.settings.periode',
             'label' => 'Pengaturan Periode',
             'icon'  => 'calendar',

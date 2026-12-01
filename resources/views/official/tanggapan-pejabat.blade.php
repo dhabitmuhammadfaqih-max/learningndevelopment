@@ -19,6 +19,8 @@
     </a>
 
     {{-- Flash messages --}}
+    @include('partials.edit-request-button', ['editType' => 'atasan_pejabat', 'editSubject' => $official])
+
     @if (session('success'))
         <div class="mb-6 rounded-2xl bg-emerald-50 text-emerald-700 px-5 py-4 text-sm font-medium">
             {{ session('success') }}

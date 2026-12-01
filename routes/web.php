@@ -5,6 +5,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\OfficialController;
 use App\Http\Controllers\SupervisorController;
 use App\Http\Controllers\HrdController;
+use App\Http\Controllers\EditRequestController;
 use App\Http\Controllers\AuditLogController;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\FcmController;
@@ -395,6 +396,31 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
+    | PERMINTAAN PERUBAHAN TANGGAPAN PENILAIAN
+    |--------------------------------------------------------------------------
+    | Penilai / Atasan Penilai mengajukan perubahan tanggapannya (rekomendasi,
+    | catatan, teguran). Perubahan baru diterapkan setelah HRD menyetujui.
+    | Otorisasi per-akun dicek di EditRequestController (harus pemilik
+    | tanggapan tahun berjalan), jadi role pegawai ikut diizinkan di sini
+    | untuk pegawai yang ditugaskan menilai pegawai lain.
+    */
+    Route::middleware('role:pejabat,hrd,pegawai')
+        ->prefix('permintaan-edit')
+        ->name('edit-requests.')
+        ->group(function () {
+            Route::get('/{type}/{subject}', [EditRequestController::class, 'create'])
+                ->whereIn('type', ['penilai_pegawai', 'atasan_pegawai', 'penilai_pejabat', 'atasan_pejabat'])
+                ->whereNumber('subject')
+                ->name('create');
+
+            Route::post('/{type}/{subject}', [EditRequestController::class, 'store'])
+                ->whereIn('type', ['penilai_pegawai', 'atasan_pegawai', 'penilai_pejabat', 'atasan_pejabat'])
+                ->whereNumber('subject')
+                ->name('store');
+        });
+
+    /*
+    |--------------------------------------------------------------------------
     | PENILAIAN PEJABAT (oleh atasan penilai: pejabat/hrd)
     |--------------------------------------------------------------------------
     | Dulu hanya role atasan_pejabat yang bisa menilai pejabat lain (role
@@ -640,6 +666,24 @@ Route::middleware('auth')->group(function () {
                 '/kode-pertemuan/{meetingCode}/generate',
                 [HrdController::class, 'generateMeetingCode']
             )->name('meeting-codes.generate');
+
+            // Permintaan perubahan tanggapan penilaian (Penilai / Atasan
+            // Penilai) yang menunggu persetujuan HRD - lihat
+            // App\Models\EvaluationEditRequest.
+            Route::get(
+                '/permintaan-edit',
+                [EditRequestController::class, 'index']
+            )->name('edit-requests');
+
+            Route::post(
+                '/permintaan-edit/{editRequest}/setujui',
+                [EditRequestController::class, 'approve']
+            )->whereNumber('editRequest')->name('edit-requests.approve');
+
+            Route::post(
+                '/permintaan-edit/{editRequest}/tolak',
+                [EditRequestController::class, 'reject']
+            )->whereNumber('editRequest')->name('edit-requests.reject');
 
             // Audit Log - siapa melakukan apa & kapan. Hanya-baca (log tidak
             // bisa diubah/dihapus dari UI). Lihat App\Support\AuditLogger.

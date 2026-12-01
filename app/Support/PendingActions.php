@@ -216,10 +216,14 @@ class PendingActions
             ->where('tahun', \App\Support\ActivePeriod::year())
             ->count();
 
+        // Permintaan perubahan tanggapan penilaian yang menunggu keputusan HRD.
+        $editRequestPending = \App\Models\EvaluationEditRequest::pending()->count();
+
         return [
             'admin.employees' => $employeePending,
             'admin.officials' => $officialPending,
             'admin.meeting-codes' => $meetingCodePending,
+            'admin.edit-requests' => $editRequestPending,
         ];
     }
 }

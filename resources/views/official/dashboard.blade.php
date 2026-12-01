@@ -557,7 +557,7 @@
                             <a href="{{ route('official.employee.tanggapan', $employee->id) }}"
                                title="Pegawai sudah menanggapi & menandatangani penilaiannya - tanggapan tidak bisa diubah lagi (klik untuk melihat)"
                                class="shrink-0 text-center rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold px-4 py-2.5 hover:bg-slate-200 transition">
-                                {{ $employee->supervisor_feedbacks_count > 0 ? 'Tidak Dapat Diedit' : 'Lihat Tanggapan' }}
+                                Lihat Penilaian
                             </a>
                         @elseif ($employee->evaluations_count > 0 && $employee->supervisor_feedbacks_count > 0)
                             {{-- Sudah memberi tanggapan & belum terkunci -> boleh diedit. --}}
@@ -669,7 +669,7 @@
                             <a href="{{ route('official.pejabat.tanggapan', $pejabat->id) }}"
                                title="Pejabat sudah menanggapi & menandatangani penilaiannya - tanggapan tidak bisa diubah lagi (klik untuk melihat)"
                                class="shrink-0 text-center rounded-xl bg-slate-100 text-slate-500 text-sm font-semibold px-4 py-2.5 hover:bg-slate-200 transition">
-                                {{ $pejabat->official_supervisor_feedbacks_count > 0 ? 'Tidak Dapat Diedit' : 'Lihat Tanggapan' }}
+                                Lihat Penilaian
                             </a>
                         @elseif ($pejabat->official_evaluations_count > 0 && $pejabat->official_supervisor_feedbacks_count > 0)
                             {{-- Sudah memberi tanggapan & belum terkunci -> boleh diedit. --}}
