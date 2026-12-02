@@ -103,11 +103,11 @@
                     <p class="text-[11px] text-blue-50/80 mt-0.5">Pejabat Binaan</p>
                 </div>
                 <div class="rounded-2xl bg-white/15 backdrop-blur px-4 py-3 min-w-[110px]">
-                    <p class="text-2xl font-extrabold text-white">{{ $sudahDinilai }}</p>
+                    <p class="text-2xl font-extrabold text-white">{{ $sudahDinilai + $pejabatSudahDinilai }}</p>
                     <p class="text-[11px] text-blue-50/80 mt-0.5">Sudah Dinilai</p>
                 </div>
                 <div class="rounded-2xl bg-white/15 backdrop-blur px-4 py-3 min-w-[110px]">
-                    <p class="text-2xl font-extrabold text-white">{{ $siapDinilai }}</p>
+                    <p class="text-2xl font-extrabold text-white">{{ $siapDinilai + $pejabatSiapDinilai }}</p>
                     <p class="text-[11px] text-blue-50/80 mt-0.5">Siap Dinilai</p>
                 </div>
                 <div class="rounded-2xl bg-white/15 backdrop-blur px-4 py-3 min-w-[110px]">
@@ -264,7 +264,9 @@
                                         'checkedLabel' => 'Sudah Bertemu',
                                         'uncheckedLabel' => 'Tandai Pertemuan',
                                         'boleh' => $atasanBolehCentang,
-                                        'bolehMessage' => 'Belum bisa memberikan bukti evaluasi. Menunggu siap dinilai & tanggapan Atasan Penilai.',
+                                        'bolehMessage' => $pejabat->atasanPenilaiPejabatManual()
+                                            ? 'Belum bisa memberikan bukti evaluasi. Menunggu pejabat siap dinilai & sudah dinilai (Atasan Penilai manual).'
+                                            : 'Belum bisa memberikan bukti evaluasi. Menunggu siap dinilai & tanggapan Atasan Penilai.',
                                         'hrdLocked' => $atasanHrdLocked,
                                         'hrdLockedMessage' => 'Terkunci - penilaian sudah ditanda-tangani HRD.',
                                     ])
