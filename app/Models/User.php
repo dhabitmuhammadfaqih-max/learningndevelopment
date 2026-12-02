@@ -724,9 +724,25 @@ class User extends Authenticatable
             // ini menilai secara manual - dia tidak akan pernah mengisi
             // OfficialSupervisorFeedback lewat sistem, jadi checklist tidak
             // boleh terkunci menunggu itu selamanya (sama seperti versi
-            // pegawai, lihat checklistPertemuanBolehDiisi()).
-            || $this->atasanPenilaiPejabatManual()
+            // pegawai, lihat checklistPertemuanBolehDiisi()). TAPI jalur
+            // manual ini tetap mensyaratkan pejabat sudah DINILAI dulu -
+            // kalau tidak, checklist bisa dicentang sebelum Penilai
+            // (supervisor_id) memberikan penilaian, karena kasus normal
+            // baru "lolos" setelah Atasan Penilai menanggapi, yang sendirinya
+            // baru bisa setelah penilaian ada.
+            || ($this->atasanPenilaiPejabatManual() && $this->penilaianPejabatSudahDiberikan())
         );
+    }
+
+    /**
+     * True kalau pejabat ini sudah dinilai (OfficialEvaluation ada) untuk
+     * tahun periode aktif.
+     */
+    public function penilaianPejabatSudahDiberikan(?int $tahun = null): bool
+    {
+        return $this->officialEvaluations()
+            ->tahunAktif($tahun)
+            ->exists();
     }
 
     /**

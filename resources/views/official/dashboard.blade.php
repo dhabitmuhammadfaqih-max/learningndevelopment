@@ -9,6 +9,12 @@
         $sudahDinilai = $employees->filter(fn ($e) => $e->evaluations->isNotEmpty())->count();
         $siapDinilai = $employees->filter(fn ($e) => $e->evaluations->isEmpty() && $e->siapDinilaiPenilai())->count();
         $belumSiap = $totalPegawai - $sudahDinilai - $siapDinilai;
+
+        // Ringkasan Pejabat Binaan (pejabat yang Anda nilai sebagai atasan).
+        $totalPejabatBinaan = $pejabatBinaan->count();
+        $pejabatSudahDinilai = $pejabatBinaan->filter(fn ($p) => $p->evaluated_count > 0)->count();
+        $pejabatSiapDinilai = $pejabatBinaan->filter(fn ($p) => $p->evaluated_count == 0 && $p->siapDinilaiPenilaiPejabat())->count();
+        $pejabatBelumSiap = $totalPejabatBinaan - $pejabatSudahDinilai - $pejabatSiapDinilai;
         // Total tanggapan korelasi yang DITERIMA pegawai binaan + pejabat binaan
         // (feedbacks_received_count di-withCount di OfficialController::index()).
         $tanggapanDiterima = $employees->sum('feedbacks_received_count')
@@ -813,6 +819,32 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Ringkasan Pejabat Binaan --}}
+            @if ($pejabatBinaan->isNotEmpty())
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                    <h3 class="text-sm font-bold text-slate-800 mb-4">Ringkasan Pejabat Binaan</h3>
+
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-3">
+                            <span class="shrink-0 w-10 h-8 rounded-lg grid place-items-center text-xs font-bold bg-blue-50 text-blue-600">{{ $totalPejabatBinaan }}</span>
+                            <span class="text-sm text-slate-600">Total Pejabat</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="shrink-0 w-10 h-8 rounded-lg grid place-items-center text-xs font-bold bg-emerald-50 text-emerald-600">{{ $pejabatSudahDinilai }}</span>
+                            <span class="text-sm text-slate-600">Sudah Dinilai</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="shrink-0 w-10 h-8 rounded-lg grid place-items-center text-xs font-bold bg-amber-50 text-amber-600">{{ $pejabatSiapDinilai }}</span>
+                            <span class="text-sm text-slate-600">Siap Dinilai</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="shrink-0 w-10 h-8 rounded-lg grid place-items-center text-xs font-bold bg-slate-100 text-slate-500">{{ $pejabatBelumSiap }}</span>
+                            <span class="text-sm text-slate-600">Belum Bisa Dinilai</span>
+                        </div>
+                    </div>
+                </div>
+            @endif
 
             {{-- Tanggapan Untuk Saya --}}
             <div id="tanggapan-untuk-saya" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
