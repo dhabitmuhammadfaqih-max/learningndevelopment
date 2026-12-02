@@ -93,10 +93,14 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
                 <div class="rounded-2xl bg-white/15 backdrop-blur px-4 py-3 min-w-[110px]">
                     <p class="text-2xl font-extrabold text-white">{{ $totalPegawai }}</p>
                     <p class="text-[11px] text-blue-50/80 mt-0.5">Pegawai Binaan</p>
+                </div>
+                <div class="rounded-2xl bg-white/15 backdrop-blur px-4 py-3 min-w-[110px]">
+                    <p class="text-2xl font-extrabold text-white">{{ $totalPejabatBinaan }}</p>
+                    <p class="text-[11px] text-blue-50/80 mt-0.5">Pejabat Binaan</p>
                 </div>
                 <div class="rounded-2xl bg-white/15 backdrop-blur px-4 py-3 min-w-[110px]">
                     <p class="text-2xl font-extrabold text-white">{{ $sudahDinilai }}</p>

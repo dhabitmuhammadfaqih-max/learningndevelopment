@@ -535,9 +535,24 @@ class User extends Authenticatable
             // ditugaskan ke akun ini menilai secara manual - dia tidak
             // akan pernah mengisi SupervisorFeedback lewat sistem, jadi
             // checklist tidak boleh terkunci menunggu itu selamanya.
-            // Lihat tanggapanAtasanManual().
-            || $this->tanggapanAtasanManual()
+            // Lihat tanggapanAtasanManual(). Jalur manual ini tetap
+            // mensyaratkan pegawai sudah DINILAI dulu (lihat
+            // penilaianPegawaiSudahDiberikan()), supaya checklist tidak bisa
+            // dicentang sebelum Penilai menilai.
+            || ($this->tanggapanAtasanManual() && $this->penilaianPegawaiSudahDiberikan())
         );
+    }
+
+    /**
+     * True kalau pegawai ini sudah dinilai (Evaluation ada) untuk tahun
+     * periode aktif, ATAU Penilainya menilai secara manual di luar aplikasi
+     * (penilaianUtamaManual()) - di kasus itu memang tidak akan pernah ada
+     * Evaluation, jadi tidak ada yang perlu ditunggu.
+     */
+    public function penilaianPegawaiSudahDiberikan(?int $tahun = null): bool
+    {
+        return $this->penilaianUtamaManual()
+            || $this->evaluations()->tahunAktif($tahun)->exists();
     }
 
     /**
@@ -572,7 +587,8 @@ class User extends Authenticatable
     public function checklistPertemuanPenilaiBolehDiisi(): bool
     {
         return $this->siapDinilaiPenilai()
-            && ($this->atasanPenilaiSudahMenanggapi() || $this->tanggapanAtasanManual());
+            && ($this->atasanPenilaiSudahMenanggapi()
+                || ($this->tanggapanAtasanManual() && $this->penilaianPegawaiSudahDiberikan()));
     }
 
     /**
@@ -736,13 +752,13 @@ class User extends Authenticatable
 
     /**
      * True kalau pejabat ini sudah dinilai (OfficialEvaluation ada) untuk
-     * tahun periode aktif.
+     * tahun periode aktif, atau Penilainya menilai manual di luar aplikasi.
      */
     public function penilaianPejabatSudahDiberikan(?int $tahun = null): bool
     {
-        return $this->officialEvaluations()
-            ->tahunAktif($tahun)
-            ->exists();
+        // Penilainya manual -> tidak akan pernah ada OfficialEvaluation.
+        return $this->penilaianUtamaManual()
+            || $this->officialEvaluations()->tahunAktif($tahun)->exists();
     }
 
     /**
