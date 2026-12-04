@@ -18,7 +18,7 @@
         $progress = [
             ['Data kehadiran diisi HRD', $employee->kehadiranSudahDiisiHrd() ? 'ok' : 'todo', null],
             ['Tanggapan korelasi', $korelasiOk ? 'ok' : 'todo',
-                $korelasiSudah . ' masuk' . ($employee->is_spg ? ' (opsional untuk SPG)' : ' dari minimal ' . $minKorelasi)],
+                $korelasiSudah . ' masuk' . (($employee->is_spg || $minKorelasi === 0) ? ' (opsional)' : ' dari minimal ' . $minKorelasi)],
             ['Penilaian dari Penilai', $nilaiPenilai ? 'ok' : 'todo', $nilaiPenilai ? 'Nilai akhir ' . $nilaiPenilai->score . '/100' : null],
             ['Tanggapan Atasan Penilai', $atasanOk ? 'ok' : 'todo',
                 $atasanFeedbackDitutup ? 'Sudah menanggapi (isinya ditutup dari Penilai)'
@@ -89,7 +89,7 @@
             <h3 class="text-lg font-bold text-slate-800">Tanggapan Korelasi</h3>
             <p class="text-xs text-slate-400 mt-1 mb-5">
                 {{ $korelasiSudah }} tanggapan masuk dari {{ $korelasiStatus->count() }} orang yang ditunjuk
-                @unless ($employee->is_spg) (minimal {{ $minKorelasi }}) @endunless
+                @unless ($employee->is_spg || $minKorelasi === 0) (minimal {{ $minKorelasi }}) @endunless
             </p>
 
             @forelse ($peerFeedbacks as $feedback)

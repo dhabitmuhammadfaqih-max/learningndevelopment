@@ -218,20 +218,21 @@ class User extends Authenticatable
 
     // Jumlah minimal tanggapan korelasi yang harus diterima pegawai
     // sebelum penilai boleh mulai menilai (Evaluation). SPG dikecualikan.
-    // Disamakan dengan MIN_TANGGAPAN_KORELASI_PEJABAT (1) supaya syarat
+    // Disamakan dengan MIN_TANGGAPAN_KORELASI_PEJABAT (0) supaya syarat
     // korelasi pegawai konsisten dengan syarat korelasi pejabat, dan
     // dengan aturan minimal tanggapan korelasi untuk cetak PDF di
     // HrdController::pdf() / AdminController - lihat korelasiSudahMemberiTanggapan().
-    // Minimal 1 tanggapan untuk semua akun (sebelumnya 3).
-    public const MIN_TANGGAPAN_KORELASI = 1;
+    // 0 = tanggapan korelasi TIDAK wajib: penilai tetap bisa menilai walau
+    // belum ada satu pun tanggapan korelasi (sebelumnya 3, lalu 1).
+    public const MIN_TANGGAPAN_KORELASI = 0;
 
     // Jumlah minimal tanggapan korelasi (Feedback antar pejabat, lihat
     // OfficialController::feedback()) yang harus diterima PEJABAT sebelum
     // atasannya (SupervisorController::evaluateOfficial()) boleh mulai
     // menilai. Konstanta terpisah dari MIN_TANGGAPAN_KORELASI (pegawai) supaya
-    // tetap bisa diatur sendiri, tapi nilainya sekarang sama (1) - lihat
+    // tetap bisa diatur sendiri, tapi nilainya sekarang sama (0) - lihat
     // korelasiPejabatSudahMemberiTanggapan().
-    public const MIN_TANGGAPAN_KORELASI_PEJABAT = 1;
+    public const MIN_TANGGAPAN_KORELASI_PEJABAT = 0;
 
     public function contractStatusLabel(): string
     {
@@ -307,7 +308,7 @@ class User extends Authenticatable
 
     /**
      * Apakah PEJABAT ini sudah menerima tanggapan korelasi (Feedback) dari
-     * pejabat lain, minimal MIN_TANGGAPAN_KORELASI_PEJABAT (1). Dipakai
+     * pejabat lain, minimal MIN_TANGGAPAN_KORELASI_PEJABAT (0 = tidak wajib). Dipakai
      * sebagai syarat sebelum Atasan (users.supervisor_id pejabat ini)
      * boleh mulai mengisi Penilaian Kinerja (OfficialEvaluation) lewat
      * SupervisorController::evaluateOfficial(). Tidak ada pengecualian

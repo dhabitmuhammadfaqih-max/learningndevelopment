@@ -204,7 +204,7 @@
                                                 <span class="inline-flex items-center text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700">{{ $pejabat->status }}</span>
                                             @endif
                                             <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full {{ $pejabatKorelasiSelesai ? 'bg-indigo-50 text-indigo-600' : 'bg-rose-50 text-rose-500' }}">
-                                                {{ $pejabat->feedbacks_received_count }} / {{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT }} tanggapan korelasi
+                                                {{ $pejabat->feedbacks_received_count }}{{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT > 0 ? ' / ' . \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT : '' }} tanggapan korelasi
                                             </span>
 
                                             <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full {{ $pejabat->kehadiranSudahDiisiHrd() ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-500' }}">
@@ -300,7 +300,7 @@
                                         {{-- Belum boleh MENILAI, tapi atasan boleh membuka halamannya untuk
                                              melihat status korelasi. Form penilaian di sana tetap terkunci. --}}
                                         <a href="{{ route('supervisor.official', $pejabat->id) }}"
-                                           title="Belum bisa dinilai: menunggu minimal {{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT }} tanggapan korelasi (dari pegawai/pejabat) dan data kehadiran dari HRD. Klik untuk melihat status korelasi."
+                                           title="Belum bisa dinilai: menunggu {{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT > 0 ? 'minimal ' . \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT . ' tanggapan korelasi (dari pegawai/pejabat) dan ' : '' }}data kehadiran dari HRD. Klik untuk melihat status."
                                            class="text-center rounded-xl border border-slate-200 text-slate-500 text-sm font-semibold px-4 py-2.5 hover:bg-slate-50 transition">
                                             Lihat Korelasi
                                             <span class="block text-[10px] font-medium text-slate-400">Belum bisa dinilai</span>
@@ -361,7 +361,7 @@
                                             @endif
                                             @unless ($employee->is_spg)
                                                 <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full {{ $employee->korelasiSudahMemberiTanggapan() ? 'bg-indigo-50 text-indigo-600' : 'bg-rose-50 text-rose-500' }}">
-                                                    {{ $employee->feedbacks_received_count }} / {{ \App\Models\User::MIN_TANGGAPAN_KORELASI }} tanggapan korelasi
+                                                    {{ $employee->feedbacks_received_count }}{{ \App\Models\User::MIN_TANGGAPAN_KORELASI > 0 ? ' / ' . \App\Models\User::MIN_TANGGAPAN_KORELASI : '' }} tanggapan korelasi
                                                 </span>
                                             @endunless
 

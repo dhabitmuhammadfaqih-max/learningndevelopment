@@ -123,7 +123,7 @@
                     'bg-emerald-50 text-emerald-700' => $readyToEvaluate,
                     'bg-red-50 text-red-700' => ! $readyToEvaluate,
                 ])>
-                    {{ $peerFeedbacks->count() }} / {{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT }}
+                    {{ $peerFeedbacks->count() }}{{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT > 0 ? ' / ' . \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT : '' }}
                 </span>
             </div>
 
@@ -222,7 +222,7 @@
 
             @elseif (! $isEdit && ! $readyToEvaluate)
                 <div class="rounded-2xl bg-red-50 text-red-700 px-5 py-4 text-sm">
-                    Pejabat ini belum bisa dinilai. Pastikan sudah menerima minimal {{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT }} tanggapan korelasi dari pejabat lain dan HRD sudah mengisi data kehadiran terlebih dahulu.
+                    Pejabat ini belum bisa dinilai. Pastikan {{ \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT > 0 ? 'sudah menerima minimal ' . \App\Models\User::MIN_TANGGAPAN_KORELASI_PEJABAT . ' tanggapan korelasi dari pejabat lain dan ' : '' }}HRD sudah mengisi data kehadiran terlebih dahulu.
                 </div>
             @else
 

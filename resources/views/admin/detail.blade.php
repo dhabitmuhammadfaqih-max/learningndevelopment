@@ -683,7 +683,7 @@
     $pdfItems = [
         [
             'key'    => 'korelasi',
-            'label'  => $employee->is_spg ? 'Tanggapan korelasi (opsional untuk SPG)' : 'Minimal ' . \App\Models\User::MIN_TANGGAPAN_KORELASI . ' tanggapan korelasi',
+            'label'  => ($employee->is_spg || \App\Models\User::MIN_TANGGAPAN_KORELASI === 0) ? 'Tanggapan korelasi (opsional)' : 'Minimal ' . \App\Models\User::MIN_TANGGAPAN_KORELASI . ' tanggapan korelasi',
             'ok'     => $korelasiOk,
             'detail' => $feedbacks->count() . ' tanggapan masuk',
         ],
@@ -971,7 +971,7 @@
     $pdfItemsPejabat = [
         [
             'key'    => 'korelasi',
-            'label'  => 'Minimal ' . \App\Models\User::MIN_TANGGAPAN_KORELASI . ' tanggapan korelasi',
+            'label'  => \App\Models\User::MIN_TANGGAPAN_KORELASI > 0 ? 'Minimal ' . \App\Models\User::MIN_TANGGAPAN_KORELASI . ' tanggapan korelasi' : 'Tanggapan korelasi (opsional)',
             'ok'     => (bool) $korelasiOkPejabat,
             'detail' => $feedbacks->count() . ' tanggapan masuk',
         ],
