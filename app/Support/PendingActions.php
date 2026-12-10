@@ -61,7 +61,15 @@ class PendingActions
             ? 1
             : 0;
 
-        return ['employee.dashboard' => $pending];
+        $learningPending = \App\Models\LearningRequest::where('is_registration', true)
+            ->whereHas('proposer', fn ($query) => $query->where('supervisor_id', $user->id))
+            ->where('status', \App\Models\LearningRequest::STATUS_PENDING)
+            ->count();
+
+        return [
+            'employee.dashboard' => $pending,
+            'learning.subordinates' => $learningPending,
+        ];
     }
 
     /**
@@ -154,9 +162,15 @@ class PendingActions
             ? 1
             : 0;
 
+        $learningPending = \App\Models\LearningRequest::where('is_registration', true)
+            ->whereHas('proposer', fn ($query) => $query->where('supervisor_id', $user->id))
+            ->where('status', \App\Models\LearningRequest::STATUS_PENDING)
+            ->count();
+
         return [
             'official.dashboard'      => $dashboardPending,
             'official.my-evaluations' => $myEvaluationPending,
+            'learning.subordinates'  => $learningPending,
         ];
     }
 
@@ -218,12 +232,20 @@ class PendingActions
 
         // Permintaan perubahan tanggapan penilaian yang menunggu keputusan HRD.
         $editRequestPending = \App\Models\EvaluationEditRequest::pending()->count();
+        $learningPending = \App\Models\LearningRequest::where('is_registration', false)
+            ->where('status', \App\Models\LearningRequest::STATUS_SUBMITTED)
+            ->count();
+        $learningParticipantPending = \App\Models\LearningRequest::where('is_registration', true)
+            ->where('status', \App\Models\LearningRequest::STATUS_PENDING)
+            ->count();
 
         return [
             'admin.employees' => $employeePending,
             'admin.officials' => $officialPending,
             'admin.meeting-codes' => $meetingCodePending,
             'admin.edit-requests' => $editRequestPending,
+            'admin.learning.requests' => $learningPending,
+            'admin.learning.index' => $learningParticipantPending,
         ];
     }
 }

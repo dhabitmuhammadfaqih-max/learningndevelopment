@@ -38,6 +38,32 @@
             'label' => 'Lihat Pegawai',
             'icon'  => 'users',
         ] : null,
+        in_array($role, ['pegawai', 'pejabat']) ? [
+            'route' => 'learning.index',
+            'label' => 'Learning',
+            'icon'  => 'book',
+        ] : null,
+        in_array($role, ['pegawai', 'pejabat']) ? [
+            'route' => 'learning.schedule',
+            'label' => 'Jadwal Training',
+            'icon'  => 'calendar',
+        ] : null,
+        in_array($role, ['pegawai', 'pejabat', 'hrd'])
+            && \App\Models\User::where('supervisor_id', auth()->id())->exists() ? [
+            'route' => 'learning.subordinates',
+            'label' => 'Pengajuan Bawahan',
+            'icon'  => 'users',
+        ] : null,
+        $role === 'hrd' ? [
+            'route' => 'admin.learning.index',
+            'label' => 'Learning',
+            'icon'  => 'book',
+        ] : null,
+        $role === 'hrd' ? [
+            'route' => 'admin.learning.requests',
+            'label' => 'Pengajuan Learning',
+            'icon'  => 'book',
+        ] : null,
         $role === 'hrd' ? [
             'route' => 'admin.officials',
             'label' => 'Lihat Pejabat',
@@ -73,7 +99,16 @@
             'label' => 'Audit Log',
             'icon'  => 'shield',
         ] : null,
-    ])->filter()->values();
+    ])->filter()->values()->map(function ($item) use ($dashboardRoute) {
+        $item['group'] = match (true) {
+            $item['route'] === $dashboardRoute => null,
+            in_array($item['route'], ['learning.index', 'learning.schedule', 'learning.requests', 'learning.subordinates', 'admin.learning.index', 'admin.learning.requests']) => 'Learning',
+            in_array($item['route'], ['official.my-evaluations', 'admin.progress']) => 'Development',
+            default => 'Administrasi',
+        };
+
+        return $item;
+    })->sortBy(fn ($item) => array_search($item['group'], [null, 'Learning', 'Development', 'Administrasi'], true))->values();
 
     // Badge notifikasi "bisa ditanggapi/dinilai" per menu - lihat
     // App\Support\PendingActions untuk definisi lengkap tiap angkanya.
@@ -127,7 +162,7 @@
     <div class="min-h-screen lg:flex">
 
         <!-- Sidebar -->
-        <aside x-data="{ open: false }" class="lg:w-72 lg:flex-shrink-0">
+        <aside x-data="{ open: false, closed: { Learning: false, Development: false, Administrasi: false } }" class="lg:w-72 lg:flex-shrink-0">
             <!-- Mobile top bar with toggle -->
             <div class="lg:hidden flex items-center justify-between bg-white px-4 py-3 shadow-sm">
                 <a href="{{ $dashboardRoute ? route($dashboardRoute) : '/' }}" class="flex items-center gap-2">
@@ -139,7 +174,7 @@
                 </button>
             </div>
 
-            <div :class="{ 'block': open, 'hidden': !open }" class="hidden lg:block bg-white lg:min-h-screen lg:sticky lg:top-0 px-6 py-8">
+            <div :class="{ 'block': open, 'hidden': !open }" class="hidden lg:flex lg:h-screen lg:flex-col lg:overflow-hidden bg-white lg:sticky lg:top-0 px-6 py-8">
 
                 <!-- Logo -->
                 <a href="{{ $dashboardRoute ? route($dashboardRoute) : '/' }}" class="hidden lg:flex items-center gap-3 mb-10">
@@ -148,13 +183,31 @@
                 </a>
 
                 <!-- Nav -->
-                <nav class="space-y-1">
+                <nav class="space-y-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+                    @php
+                        $currentGroup = null;
+                    @endphp
                     @foreach ($navItems as $item)
                         @php
                             $active = $item['route'] && request()->routeIs($item['route']);
                             $pendingCount = $item['route'] ? ($pendingActions[$item['route']] ?? 0) : 0;
                         @endphp
+                        @if (($item['group'] ?? null) !== $currentGroup)
+                            @php
+                                $currentGroup = $item['group'] ?? null;
+                            @endphp
+                            @if ($currentGroup)
+                                <button type="button"
+                                        @click="closed['{{ $currentGroup }}'] = !closed['{{ $currentGroup }}']"
+                                        :aria-expanded="!closed['{{ $currentGroup }}']"
+                                        class="flex w-full items-center justify-between px-4 pb-1 pt-6 text-[11px] font-bold uppercase tracking-widest text-slate-400 transition hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                                    <span>{{ $currentGroup }}</span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="h-3.5 w-3.5 transition-transform" :class="closed['{{ $currentGroup }}'] ? '-rotate-90' : ''"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+                                </button>
+                            @endif
+                        @endif
                         <a href="{{ $item['route'] ? route($item['route']) : '#' }}"
+                           x-show="!closed['{{ $item['group'] ?? '' }}']"
                            class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition
                                   {{ $active ? 'bg-blue-50 text-blue-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700' }}">
                             <span class="relative {{ $active ? 'text-blue-600' : 'text-slate-400' }}">
@@ -190,6 +243,9 @@
                                         @break
                                     @case('shield')
                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3 4 6v6c0 4.5 3.2 8.3 8 9 4.8-.7 8-4.5 8-9V6l-8-3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/></svg>
+                                        @break
+                                    @case('book')
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16"/></svg>
                                         @break
                                     @default
                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>

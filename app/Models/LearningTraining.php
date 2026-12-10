@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class LearningTraining extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'created_by', 'type', 'title', 'description', 'start_date', 'start_time', 'end_date', 'end_time',
+        'location', 'quota', 'visibility_type', 'visibility_department', 'visibility_departments', 'flyer_path', 'is_draft',
+    ];
+
+    protected $casts = [
+        'start_date' => 'date',
+        'end_date' => 'date',
+        'start_time' => 'datetime:H:i',
+        'end_time' => 'datetime:H:i',
+        'visibility_departments' => 'array',
+        'quota' => 'integer',
+        'is_draft' => 'boolean',
+    ];
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function requests()
+    {
+        return $this->hasMany(LearningRequest::class, 'training_id');
+    }
+
+    public function targetUsers()
+    {
+        return $this->belongsToMany(User::class, 'learning_training_user');
+    }
+
+    /** Jumlah peserta yang sudah memakai slot kuota (approved/hadir). */
+    public function approvedParticipantCount(): int
+    {
+        return $this->requests()
+            ->where('is_registration', true)
+            ->whereIn('status', LearningRequest::STATUSES_OCCUPYING_QUOTA)
+            ->count();
+    }
+
+    /** Sisa kuota; null kalau training tidak membatasi kuota. */
+    public function remainingQuota(): ?int
+    {
+        if (! $this->quota) {
+            return null;
+        }
+
+        return max(0, $this->quota - $this->approvedParticipantCount());
+    }
+
+    /** Pendaftaran ditutup kalau kuota penuh atau training sudah dimulai. */
+    public function isRegistrationOpen(): bool
+    {
+        if ($this->is_draft) {
+            return false;
+        }
+
+        if ($this->start_date && $this->start_date->lt(now()->startOfDay())) {
+            return false;
+        }
+
+        return $this->remainingQuota() !== 0;
+    }
+
+    public function scopeVisibleTo($query, User $user)
+    {
+        return $query->where(function ($query) use ($user) {
+            $query->where('visibility_type', 'all')
+                ->orWhere(fn ($query) => $query
+                    ->where('visibility_type', 'department')
+                    ->whereJsonContains('visibility_departments', $user->departemen))
+                ->orWhere(fn ($query) => $query
+                    ->where('visibility_type', 'person')
+                    ->whereHas('targetUsers', fn ($query) => $query->where('users.id', $user->id)));
+        });
+    }
+
+    public function isVisibleTo(User $user): bool
+    {
+        return match ($this->visibility_type) {
+            'person' => $this->targetUsers()->whereKey($user->id)->exists(),
+            'department' => is_array($this->visibility_departments)
+                && in_array($user->departemen, $this->visibility_departments, true),
+            default => true,
+        };
+    }
+}

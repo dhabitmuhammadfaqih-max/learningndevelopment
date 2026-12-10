@@ -9,6 +9,7 @@ use App\Http\Controllers\EditRequestController;
 use App\Http\Controllers\AuditLogController;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\FcmController;
+use App\Http\Controllers\LearningController;
 use Illuminate\Support\Facades\Storage;
 
 /*
@@ -193,6 +194,35 @@ Route::middleware('auth')->group(function () {
                 [EmployeeController::class, 'toggleChecklistPertemuan']
             )->name('checklist-pertemuan.toggle');
         });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | LEARNING (PEGAWAI & PEJABAT)
+    |--------------------------------------------------------------------------
+    | Daftar flyer pelatihan internal/external, detail, pendaftaran peserta
+    | (menunggu approval HRD), dan usulan pelatihan external.
+    */
+
+    Route::middleware('role:pegawai,pejabat')
+        ->prefix('learning')
+        ->name('learning.')
+        ->group(function () {
+            Route::get('/', [LearningController::class, 'index'])->name('index');
+            Route::get('/pengajuan-saya', [LearningController::class, 'requests'])->name('requests');
+            Route::get('/pengajuan-external/baru', [LearningController::class, 'externalCreate'])->name('external.create');
+            Route::get('/jadwal', [LearningController::class, 'schedule'])->name('schedule');
+            Route::post('/pengajuan-external', [LearningController::class, 'storeRequest'])->name('requests.external');
+            Route::get('/{training}', [LearningController::class, 'show'])->whereNumber('training')->name('show');
+            Route::post('/{training}/daftar', [LearningController::class, 'storeRequest'])->whereNumber('training')->name('requests.store');
+            Route::post('/pengajuan/{learningRequest}/batalkan', [LearningController::class, 'cancelRegistration'])->whereNumber('learningRequest')->name('requests.cancel');
+        });
+
+    // Atasan (siapa pun yang ditunjuk sebagai users.supervisor_id) melihat
+    // pengajuan learning bawahannya. Keputusan tetap di HRD.
+    Route::middleware('role:pegawai,pejabat,hrd')
+        ->get('/learning/pengajuan-bawahan', [LearningController::class, 'supervisorRequests'])
+        ->name('learning.subordinates');
 
 
     /*
@@ -510,6 +540,21 @@ Route::middleware('auth')->group(function () {
                 '/dashboard',
                 [HrdController::class, 'index']
             )->name('dashboard');
+
+            Route::get('/learning', [LearningController::class, 'adminIndex'])->name('learning.index');
+            Route::get('/learning/buat', [LearningController::class, 'createTraining'])->name('learning.create');
+            Route::get('/learning/buat/{learningRequest}', [LearningController::class, 'createTrainingFromRequest'])->name('learning.create-from-request');
+            Route::post('/learning', [LearningController::class, 'storeTraining'])->name('learning.store');
+            Route::get('/learning/{training}/edit', [LearningController::class, 'editTraining'])->name('learning.edit');
+            Route::get('/learning/{training}/peserta', [LearningController::class, 'participants'])->name('learning.training.participants');
+            Route::post('/learning/{training}/peserta/{learningRequest}/setujui', [LearningController::class, 'approveParticipant'])->name('learning.training.participants.approve');
+            Route::post('/learning/{training}/peserta/{learningRequest}/tolak', [LearningController::class, 'rejectParticipant'])->name('learning.training.participants.reject');
+            Route::post('/learning/{training}/peserta/{learningRequest}/kehadiran', [LearningController::class, 'markAttendance'])->name('learning.training.participants.attendance');
+            Route::put('/learning/{training}', [LearningController::class, 'updateTraining'])->name('learning.update');
+            Route::delete('/learning/{training}', [LearningController::class, 'destroyTraining'])->name('learning.destroy');
+            Route::get('/learning-pengajuan', [LearningController::class, 'adminRequests'])->name('learning.requests');
+            Route::post('/learning-pengajuan/{learningRequest}/setujui', [LearningController::class, 'approve'])->name('learning.requests.approve');
+            Route::post('/learning-pengajuan/{learningRequest}/tolak', [LearningController::class, 'reject'])->name('learning.requests.reject');
 
             // Pengaturan Periode - lihat App\Support\ActivePeriod untuk
             // alasan kenapa tahun aktif tidak lagi otomatis ikut kalender.
