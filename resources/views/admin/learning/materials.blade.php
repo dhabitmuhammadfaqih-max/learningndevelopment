@@ -1,8 +1,8 @@
-<x-dashboard-layout title="Materi dan Evaluasi Learning">
+<x-dashboard-layout title="Materi dan Evaluasi Training">
     <div class="mx-auto max-w-5xl space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <a href="{{ route('admin.learning.index') }}" class="text-sm text-blue-600">← Kelola Learning</a>
+                <a href="{{ route('admin.learning.index') }}" class="text-sm text-blue-600">← Kelola Training</a>
                 <h2 class="mt-2 text-2xl font-extrabold text-slate-800">Materi: {{ $training->title }}</h2>
             </div>
             <div class="flex gap-2 text-xs font-semibold"><span class="rounded-full bg-blue-50 px-3 py-2 text-blue-700">Materi {{ $training->materials->count() }}</span><span class="rounded-full bg-amber-50 px-3 py-2 text-amber-700">Evaluasi {{ $training->feedbacks->count() }}</span></div>
@@ -17,7 +17,7 @@
                 @csrf
                 <input name="title" required placeholder="Judul materi" class="rounded-xl border-slate-200">
                 <select name="type" x-data="{ type: 'file' }" x-model="type" class="rounded-xl border-slate-200"><option value="file">Upload file</option><option value="link">Link eksternal</option></select>
-                <input name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.mp4,.mp3" class="rounded-xl border-slate-200 sm:col-span-2">
+                <input name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.mp4,.mp3" class="w-full rounded-xl border border-slate-200 text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200 sm:col-span-2">
                 <input name="url" type="url" placeholder="https://... (untuk link eksternal)" class="rounded-xl border-slate-200 sm:col-span-2">
                 <button class="rounded-xl bg-blue-600 px-5 py-2.5 font-semibold text-white sm:col-span-2">Tambah materi</button>
             </form>

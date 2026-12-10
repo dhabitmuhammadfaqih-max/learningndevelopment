@@ -200,7 +200,7 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     | LEARNING (PEGAWAI & PEJABAT)
     |--------------------------------------------------------------------------
-    | Daftar flyer pelatihan internal/external, detail, pendaftaran peserta
+    | Daftar pelatihan internal/external, detail, pendaftaran peserta
     | (menunggu approval HRD), dan usulan pelatihan external.
     */
 
@@ -543,12 +543,14 @@ Route::middleware('auth')->group(function () {
                 [HrdController::class, 'index']
             )->name('dashboard');
 
+            Route::get('/learning-dashboard', [LearningController::class, 'learningDashboard'])->name('learning.dashboard');
             Route::get('/learning', [LearningController::class, 'adminIndex'])->name('learning.index');
             Route::get('/learning/buat', [LearningController::class, 'createTraining'])->name('learning.create');
             Route::get('/learning/buat/{learningRequest}', [LearningController::class, 'createTrainingFromRequest'])->name('learning.create-from-request');
             Route::post('/learning', [LearningController::class, 'storeTraining'])->name('learning.store');
             Route::get('/learning/{training}/edit', [LearningController::class, 'editTraining'])->name('learning.edit');
             Route::get('/learning/{training}/peserta', [LearningController::class, 'participants'])->name('learning.training.participants');
+            Route::get('/learning/{training}/peserta/export', [LearningController::class, 'exportParticipants'])->name('learning.training.participants.export');
             Route::post('/learning/{training}/peserta/{learningRequest}/setujui', [LearningController::class, 'approveParticipant'])->name('learning.training.participants.approve');
             Route::post('/learning/{training}/peserta/{learningRequest}/tolak', [LearningController::class, 'rejectParticipant'])->name('learning.training.participants.reject');
             Route::post('/learning/{training}/peserta/{learningRequest}/kehadiran', [LearningController::class, 'markAttendance'])->name('learning.training.participants.attendance');
@@ -556,6 +558,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/learning/{training}/materi', [LearningController::class, 'storeMaterial'])->name('learning.training.materials.store');
             Route::delete('/learning/{training}/materi/{material}', [LearningController::class, 'destroyMaterial'])->whereNumber('material')->name('learning.training.materials.destroy');
             Route::put('/learning/{training}', [LearningController::class, 'updateTraining'])->name('learning.update');
+            Route::post('/learning/{training}/batalkan', [LearningController::class, 'cancelTraining'])->name('learning.cancel');
             Route::delete('/learning/{training}', [LearningController::class, 'destroyTraining'])->name('learning.destroy');
             Route::get('/learning-pengajuan', [LearningController::class, 'adminRequests'])->name('learning.requests');
             Route::post('/learning-pengajuan/{learningRequest}/setujui', [LearningController::class, 'approve'])->name('learning.requests.approve');
@@ -572,6 +575,11 @@ Route::middleware('auth')->group(function () {
                 '/pengaturan/periode',
                 [\App\Http\Controllers\SettingsController::class, 'updatePeriode']
             )->name('settings.periode.update');
+
+            Route::post(
+                '/pengaturan/nama-hrd-pdf',
+                [\App\Http\Controllers\SettingsController::class, 'updateHrdPdfName']
+            )->name('settings.hrd-pdf-name.update');
 
             // AJAX polling status - lihat pola & alasan di
             // EmployeeController::statusVersion(); versi HRD ini
@@ -776,6 +784,13 @@ Route::middleware('auth')->group(function () {
 | Dulu route-nya berada DI LUAR grup auth (bisa diakses tanpa login), dan
 | view-nya (signature.create / signature.pdf) memang tidak ada. Kalau fitur
 | ini mau dihidupkan lagi, taruh route-nya DI DALAM grup
+| Route::middleware('auth') + middleware role yang sesuai.
+*/
+
+/*
+|--------------------------------------------------------------------------
+| CATATAN: fitur sertifikat Learning dihapus (tidak dibutuhkan).
+| Kalau nanti mau dihidupkan lagi, taruh route-nya DI DALAM grup
 | Route::middleware('auth') + middleware role yang sesuai.
 */
 

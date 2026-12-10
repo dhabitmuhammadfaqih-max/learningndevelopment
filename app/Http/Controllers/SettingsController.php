@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppSetting;
 use App\Models\FcmNotificationLog;
 use App\Support\ActivePeriod;
 use Illuminate\Http\Request;
@@ -43,6 +44,17 @@ class SettingsController extends Controller
         $yearsWithEvidence = $yearsWithEvidence->sortKeysDesc();
 
         return view('admin.settings-periode', compact('activeYear', 'calendarYear', 'yearsWithEvidence'));
+    }
+
+    public function updateHrdPdfName(Request $request)
+    {
+        $validated = $request->validate([
+            'hrd_pdf_name' => ['required', 'string', 'max:255'],
+        ]);
+
+        AppSetting::set('hrd_pdf_name', trim($validated['hrd_pdf_name']));
+
+        return back()->with('success', 'Nama HRD untuk PDF penilaian berhasil disimpan.');
     }
 
     public function updatePeriode(Request $request)

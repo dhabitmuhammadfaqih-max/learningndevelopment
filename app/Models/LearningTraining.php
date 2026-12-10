@@ -11,7 +11,8 @@ class LearningTraining extends Model
 
     protected $fillable = [
         'created_by', 'type', 'title', 'description', 'start_date', 'start_time', 'end_date', 'end_time',
-        'location', 'quota', 'visibility_type', 'visibility_department', 'visibility_departments', 'flyer_path', 'is_draft',
+        'location', 'trainer', 'quota', 'visibility_type', 'visibility_department', 'visibility_departments', 'is_draft',
+        'cancelled_at', 'cancel_reason',
     ];
 
     protected $casts = [
@@ -22,6 +23,7 @@ class LearningTraining extends Model
         'visibility_departments' => 'array',
         'quota' => 'integer',
         'is_draft' => 'boolean',
+        'cancelled_at' => 'datetime',
     ];
 
     public function creator()
@@ -68,10 +70,10 @@ class LearningTraining extends Model
         return max(0, $this->quota - $this->approvedParticipantCount());
     }
 
-    /** Pendaftaran ditutup kalau kuota penuh atau training sudah dimulai. */
+    /** Pendaftaran ditutup kalau training dibatalkan, kuota penuh, atau sudah dimulai. */
     public function isRegistrationOpen(): bool
     {
-        if ($this->is_draft) {
+        if ($this->is_draft || $this->cancelled_at) {
             return false;
         }
 

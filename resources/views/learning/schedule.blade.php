@@ -9,11 +9,11 @@
     $initials = fn ($name) => collect(explode(' ', $name ?: '?'))->map(fn ($part) => mb_substr($part, 0, 1))->take(2)->implode('');
 @endphp
 
-<x-dashboard-layout title="Jadwal Pelatihan">
+<x-dashboard-layout title="Jadwal Training">
     <div x-data="{ tab: 'mendatang', openId: null, filterOpen: false }" class="min-h-[calc(100vh-10rem)] rounded-[2rem] bg-gradient-to-br from-blue-50 via-indigo-50 to-pink-50 p-4 sm:p-7 lg:p-9">
         <div class="rounded-[1.75rem] bg-white/75 p-4 shadow-sm ring-1 ring-white/80 backdrop-blur sm:p-7">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div><p class="text-sm font-semibold text-blue-600">Learning</p><h2 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-800 sm:text-3xl">Jadwal Pelatihan</h2><p class="mt-2 text-sm text-slate-500">Lihat jadwal pelatihan yang sedang kamu ikuti.</p></div>
+                <div><p class="text-sm font-semibold text-blue-600">Training</p><h2 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-800 sm:text-3xl">Jadwal Pelatihan</h2><p class="mt-2 text-sm text-slate-500">Lihat jadwal pelatihan yang sedang kamu ikuti.</p></div>
                 <a href="{{ route('learning.external.create') }}" class="inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"><span class="text-lg leading-none">+</span> Ajukan Pelatihan</a>
             </div>
 
@@ -23,10 +23,10 @@
                         <button type="button" role="tab" @click="tab = '{{ $key }}'; openId = null" :aria-selected="tab === '{{ $key }}'" :class="tab === '{{ $key }}' ? 'bg-blue-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-600'" class="whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">{{ $label }}</button>
                     @endforeach
                 </div>
-                <div class="relative" @click.outside="filterOpen = false">
+                <form method="GET" action="{{ route('learning.schedule') }}" class="relative" @click.outside="filterOpen = false">
                     <button type="button" @click="filterOpen = !filterOpen" :aria-expanded="filterOpen" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><span aria-hidden="true">☷</span> Filter <span class="text-xs">⌄</span></button>
-                    <div x-show="filterOpen" x-cloak x-transition class="absolute right-0 z-20 mt-2 w-64 rounded-2xl border border-slate-100 bg-white p-4 shadow-xl"><p class="text-sm font-bold text-slate-700">Filter jadwal</p><label class="mt-3 block text-xs font-semibold text-slate-400">Rentang tanggal<select class="mt-1 w-full rounded-xl border-slate-200 text-sm"><option>Semua tanggal</option><option>Minggu ini</option><option>Bulan ini</option></select></label><label class="mt-3 block text-xs font-semibold text-slate-400">Jenis pelatihan<select class="mt-1 w-full rounded-xl border-slate-200 text-sm"><option>Semua jenis</option><option>Internal</option><option>External</option></select></label></div>
-                </div>
+                    <div x-show="filterOpen" x-cloak x-transition class="absolute right-0 z-20 mt-2 w-64 rounded-2xl border border-slate-100 bg-white p-4 shadow-xl"><p class="text-sm font-bold text-slate-700">Filter jadwal</p><label class="mt-3 block text-xs font-semibold text-slate-400">Rentang tanggal<select onchange="this.form.submit()" name="range" class="mt-1 w-full rounded-xl border-slate-200 text-sm"><option value="all" @selected($range === 'all')>Semua tanggal</option><option value="week" @selected($range === 'week')>Minggu ini</option><option value="month" @selected($range === 'month')>Bulan ini</option></select></label><label class="mt-3 block text-xs font-semibold text-slate-400">Jenis pelatihan<select onchange="this.form.submit()" name="type" class="mt-1 w-full rounded-xl border-slate-200 text-sm"><option value="all" @selected($type === 'all')>Semua jenis</option><option value="internal" @selected($type === 'internal')>Internal</option><option value="external" @selected($type === 'external')>External</option></select></label></div>
+                </form>
             </div>
 
             @foreach ($groups as $tab => $items)

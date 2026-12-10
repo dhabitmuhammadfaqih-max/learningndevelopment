@@ -1,6 +1,6 @@
-<x-dashboard-layout title="Detail Learning">
+<x-dashboard-layout title="Detail Training">
     <div class="mx-auto max-w-5xl space-y-5">
-        <a href="{{ route('learning.index') }}" class="text-sm font-semibold text-blue-600 hover:text-blue-700">← Kembali ke Learning</a>
+        <a href="{{ route('learning.index') }}" class="text-sm font-semibold text-blue-600 hover:text-blue-700">← Kembali ke Training</a>
 
         @if (session('error'))
             <div class="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
@@ -23,7 +23,8 @@
                 </span>
             </div>
 
-            <div class="mt-8 grid gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="mt-8 grid gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2 lg:grid-cols-5">
+                <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs text-slate-400">Trainer</p><p class="mt-1 font-bold text-slate-800">{{ $training->trainer ?: 'Belum ditentukan' }}</p></div>
                 <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs text-slate-400">Tanggal</p><p class="mt-1 font-bold text-slate-800">{{ $training->start_date->translatedFormat('d M Y') }}{{ $training->end_date ? ' – '.$training->end_date->translatedFormat('d M Y') : '' }}</p></div>
                 <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs text-slate-400">Jam</p><p class="mt-1 font-bold text-slate-800">{{ $training->start_time?->format('H:i') ?: 'Belum ditentukan' }}{{ $training->end_time ? ' – '.$training->end_time->format('H:i') : '' }}</p></div>
                 <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs text-slate-400">Lokasi</p><p class="mt-1 font-bold text-slate-800">{{ $training->location ?: 'Lokasi menyusul' }}</p></div>

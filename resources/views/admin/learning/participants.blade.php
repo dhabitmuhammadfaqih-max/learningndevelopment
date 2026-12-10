@@ -2,14 +2,15 @@
     <div class="mx-auto max-w-6xl">
         <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
-                <a href="{{ route('admin.learning.index') }}" class="text-sm text-blue-600">← Kelola Learning</a>
+                <a href="{{ route('admin.learning.index') }}" class="text-sm text-blue-600">← Kelola Training</a>
                 <h2 class="mt-2 text-2xl font-extrabold text-slate-800">Peserta: {{ $training->title }}</h2>
-                <p class="mt-1 text-sm text-slate-500">Kelola pendaftar, peserta yang disetujui, dan kehadiran.</p>
+                <p class="mt-1 text-sm text-slate-500">Trainer: {{ $training->trainer ?: 'Belum ditentukan' }} · Kelola pendaftar, peserta yang disetujui, dan kehadiran.</p>
                 <div class="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
                     <span class="rounded-full bg-slate-100 px-3 py-2 text-slate-600">Disetujui: {{ $training->approvedParticipantCount() }}{{ $training->quota ? ' / '.$training->quota : '' }}</span>
                     <span class="rounded-full bg-emerald-50 px-3 py-2 text-emerald-700">Hadir: {{ $requests->where('status', \App\Models\LearningRequest::STATUS_PRESENT)->count() }}</span>
                     <span class="rounded-full bg-red-50 px-3 py-2 text-red-700">Tidak hadir: {{ $requests->where('status', \App\Models\LearningRequest::STATUS_ABSENT)->count() }}</span>
                     @if ($training->quota)<span class="rounded-full bg-amber-50 px-3 py-2 text-amber-700">Sisa kuota: {{ $training->remainingQuota() }}</span>@endif
+                    <a href="{{ route('admin.learning.training.participants.export', $training) }}" class="rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">Export CSV</a>
                 </div>
             </div>
         </div>

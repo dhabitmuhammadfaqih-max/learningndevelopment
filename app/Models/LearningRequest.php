@@ -22,7 +22,7 @@ class LearningRequest extends Model
     protected $fillable = [
         'training_id', 'type', 'is_registration', 'candidate_name', 'proposer_id', 'proposer_nik',
         'training_title', 'proposal_note', 'proposed_start_date', 'proposed_start_time', 'proposed_end_date', 'proposed_end_time', 'unit_kerja',
-        'estimated_price', 'status', 'decision_note', 'decided_by', 'decided_at', 'attended_at', 'attendance_note', 'attendance_marked_by',
+        'estimated_price', 'status', 'decision_note', 'decided_by', 'decided_at', 'attended_at', 'attendance_note', 'attendance_marked_by', 'last_reminder_at',
     ];
 
     protected $casts = [
@@ -34,6 +34,7 @@ class LearningRequest extends Model
         'estimated_price' => 'integer',
         'decided_at' => 'datetime',
         'attended_at' => 'datetime',
+        'last_reminder_at' => 'datetime',
     ];
 
     public function statusLabel(): string

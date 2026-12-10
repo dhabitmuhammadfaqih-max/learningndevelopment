@@ -6,7 +6,6 @@ use App\Models\LearningRequest;
 use App\Models\LearningTraining;
 use App\Models\Notification;
 use App\Models\User;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 function makeTraining(array $overrides = []): LearningTraining
@@ -31,6 +30,7 @@ function makeExternalPayload(array $overrides = []): array
         'proposed_start_date' => now()->addMonth()->toDateString(),
         'proposed_end_date' => now()->addMonth()->addDays(2)->toDateString(),
         'unit_kerja' => 'HRD',
+        'proposal_note' => 'Dibutuhkan untuk pengembangan kompetensi.',
         'estimated_price' => 2500000,
     ], $overrides);
 }
@@ -188,44 +188,6 @@ it('menolak pengajuan dengan alasan dan mengirim notifikasi ke pengaju', functio
         ->and(Notification::where('user_id', $pegawai->id)->count())->toBe(1);
 });
 
-it('membuat training dengan flyer melalui HRD', function () {
-    Storage::fake('public');
-    $hrd = User::factory()->create(['role' => 'hrd']);
-
-    $this->actingAs($hrd)
-        ->post(route('admin.learning.store'), [
-            'type' => 'internal',
-            'title' => 'Workshop Kepemimpinan',
-            'start_date' => now()->addWeek()->toDateString(),
-            'location' => 'Aula',
-            'flyer' => UploadedFile::fake()->image('flyer.png', 600, 400),
-        ])
-        ->assertRedirect(route('admin.learning.index'));
-
-    $training = LearningTraining::firstOrFail();
-
-    expect($training->type)->toBe('internal')
-        ->and($training->flyer_path)->not->toBeNull();
-
-    Storage::disk('public')->assertExists($training->flyer_path);
-});
-
-it('menolak flyer dengan tipe file yang tidak diizinkan', function () {
-    Storage::fake('public');
-    $hrd = User::factory()->create(['role' => 'hrd']);
-
-    $this->actingAs($hrd)
-        ->post(route('admin.learning.store'), [
-            'type' => 'internal',
-            'title' => 'Workshop',
-            'start_date' => now()->addWeek()->toDateString(),
-            'flyer' => UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf'),
-        ])
-        ->assertSessionHasErrors('flyer');
-
-    expect(LearningTraining::count())->toBe(0);
-});
-
 it('mengizinkan HRD mengubah dan menghapus training', function () {
     $hrd = User::factory()->create(['role' => 'hrd']);
 
@@ -333,6 +295,28 @@ it('menampilkan jadwal training yang diikuti per bulan', function () {
         ->assertSee('Maret')
         ->assertSee('Training Maret')
         ->assertDontSee('Training Orang Lain');
+});
+
+it('memfilter jadwal berdasarkan jenis training dan rentang tanggal', function () {
+    $pegawai = User::factory()->create(['role' => 'pegawai']);
+    $date = now()->addDays(3)->toDateString();
+    $internal = makeTraining(['title' => 'Jadwal Internal', 'type' => 'internal', 'start_date' => $date]);
+    $external = makeTraining(['title' => 'Jadwal External', 'type' => 'external', 'start_date' => $date]);
+
+    foreach ([$internal, $external] as $training) {
+        LearningRequest::create([
+            'training_id' => $training->id, 'type' => $training->type, 'is_registration' => true,
+            'candidate_name' => $pegawai->name, 'proposer_id' => $pegawai->id,
+            'training_title' => $training->title, 'proposed_start_date' => $date,
+            'status' => LearningRequest::STATUS_APPROVED,
+        ]);
+    }
+
+    $this->actingAs($pegawai)
+        ->get(route('learning.schedule', ['type' => 'external', 'range' => 'week']))
+        ->assertOk()
+        ->assertSee('Jadwal External')
+        ->assertDontSee('Jadwal Internal');
 });
 
 it('menyembunyikan draft training dari pegawai', function () {
@@ -680,6 +664,83 @@ it('menolak absensi sebelum tanggal training', function () {
         ->assertSessionHas('error');
 
     expect($request->fresh()->status)->toBe(LearningRequest::STATUS_APPROVED);
+});
+
+it('mengirim pengingat jadwal sekali per hari lewat command', function () {
+    $training = makeTraining(['start_date' => now()->addDay()->toDateString()]);
+    $pegawai = User::factory()->create(['role' => 'pegawai']);
+    $request = LearningRequest::create([
+        'training_id' => $training->id, 'type' => 'internal', 'is_registration' => true,
+        'candidate_name' => $pegawai->name, 'proposer_id' => $pegawai->id,
+        'training_title' => $training->title, 'proposed_start_date' => $training->start_date,
+        'status' => LearningRequest::STATUS_APPROVED,
+    ]);
+
+    $this->artisan('learning:remind')->assertSuccessful();
+
+    expect(Notification::where('user_id', $pegawai->id)->count())->toBe(1)
+        ->and($request->fresh()->last_reminder_at)->not->toBeNull();
+
+    $this->artisan('learning:remind')->assertSuccessful();
+
+    expect(Notification::where('user_id', $pegawai->id)->count())->toBe(1);
+});
+
+it('membatalkan training, memberi notifikasi peserta, dan menutup pendaftaran', function () {
+    $training = makeTraining(['quota' => 5]);
+    $hrd = User::factory()->create(['role' => 'hrd']);
+    $peserta = User::factory()->create(['role' => 'pegawai', 'nik' => '888001']);
+
+    LearningRequest::create([
+        'training_id' => $training->id, 'type' => 'internal', 'is_registration' => true,
+        'candidate_name' => $peserta->name, 'proposer_id' => $peserta->id,
+        'training_title' => $training->title, 'proposed_start_date' => $training->start_date,
+        'status' => LearningRequest::STATUS_APPROVED,
+    ]);
+
+    $this->actingAs($hrd)
+        ->post(route('admin.learning.cancel', $training), ['cancel_reason' => 'Instruktur berhalangan'])
+        ->assertRedirect();
+
+    expect($training->fresh()->cancelled_at)->not->toBeNull()
+        ->and($training->fresh()->isRegistrationOpen())->toBeFalse()
+        ->and(Notification::where('user_id', $peserta->id)->count())->toBe(1);
+
+    $this->actingAs($hrd)->get(route('admin.learning.index'))->assertOk()->assertSee('Instruktur berhalangan');
+
+    $this->actingAs($peserta)
+        ->post(route('learning.requests.store', $training), [
+            'candidate_name' => $peserta->name,
+            'proposed_start_date' => $training->start_date->toDateString(),
+            'unit_kerja' => 'Produksi',
+        ])
+        ->assertSessionHas('error');
+
+    expect(LearningRequest::where('training_id', $training->id)->count())->toBe(1);
+});
+
+it('menolak hapus training yang sudah punya peserta dan menyediakan export CSV', function () {
+    $training = makeTraining();
+    $hrd = User::factory()->create(['role' => 'hrd']);
+    $peserta = User::factory()->create(['role' => 'pegawai', 'nik' => '888002']);
+
+    LearningRequest::create([
+        'training_id' => $training->id, 'type' => 'internal', 'is_registration' => true,
+        'candidate_name' => $peserta->name, 'proposer_id' => $peserta->id,
+        'proposer_nik' => '888002', 'unit_kerja' => 'Produksi',
+        'training_title' => $training->title, 'proposed_start_date' => $training->start_date,
+        'status' => LearningRequest::STATUS_APPROVED,
+    ]);
+
+    $this->actingAs($hrd)->delete(route('admin.learning.destroy', $training))->assertSessionHas('error');
+
+    expect(LearningTraining::whereKey($training->id)->exists())->toBeTrue();
+
+    $this->actingAs($hrd)
+        ->get(route('admin.learning.training.participants.export', $training))
+        ->assertOk()
+        ->assertHeader('content-type', 'text/csv; charset=UTF-8')
+        ->assertSee($peserta->name);
 });
 
 it('hanya menampilkan pengajuan milik pengguna yang login', function () {

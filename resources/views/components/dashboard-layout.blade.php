@@ -40,7 +40,7 @@
         ] : null,
         in_array($role, ['pegawai', 'pejabat']) ? [
             'route' => 'learning.index',
-            'label' => 'Learning',
+            'label' => 'Training',
             'icon'  => 'book',
         ] : null,
         in_array($role, ['pegawai', 'pejabat']) ? [
@@ -55,13 +55,18 @@
             'icon'  => 'users',
         ] : null,
         $role === 'hrd' ? [
+            'route' => 'admin.learning.dashboard',
+            'label' => 'Dashboard Training',
+            'icon'  => 'chart',
+        ] : null,
+        $role === 'hrd' ? [
             'route' => 'admin.learning.index',
-            'label' => 'Learning',
+            'label' => 'Training',
             'icon'  => 'book',
         ] : null,
         $role === 'hrd' ? [
             'route' => 'admin.learning.requests',
-            'label' => 'Pengajuan Learning',
+            'label' => 'Pengajuan Training',
             'icon'  => 'book',
         ] : null,
         $role === 'hrd' ? [
@@ -102,13 +107,13 @@
     ])->filter()->values()->map(function ($item) use ($dashboardRoute) {
         $item['group'] = match (true) {
             $item['route'] === $dashboardRoute => null,
-            in_array($item['route'], ['learning.index', 'learning.schedule', 'learning.requests', 'learning.subordinates', 'admin.learning.index', 'admin.learning.requests']) => 'Learning',
+            in_array($item['route'], ['learning.index', 'learning.schedule', 'learning.requests', 'learning.subordinates', 'admin.learning.dashboard', 'admin.learning.index', 'admin.learning.requests']) => 'Training',
             in_array($item['route'], ['official.my-evaluations', 'admin.progress']) => 'Development',
             default => 'Administrasi',
         };
 
         return $item;
-    })->sortBy(fn ($item) => array_search($item['group'], [null, 'Learning', 'Development', 'Administrasi'], true))->values();
+    })->sortBy(fn ($item) => array_search($item['group'], [null, 'Training', 'Development', 'Administrasi'], true))->values();
 
     // Badge notifikasi "bisa ditanggapi/dinilai" per menu - lihat
     // App\Support\PendingActions untuk definisi lengkap tiap angkanya.
@@ -162,7 +167,7 @@
     <div class="min-h-screen lg:flex">
 
         <!-- Sidebar -->
-        <aside x-data="{ open: false, closed: { Learning: false, Development: false, Administrasi: false } }" class="lg:w-72 lg:flex-shrink-0">
+        <aside x-data="{ open: false, closed: { Training: false, Development: false, Administrasi: false } }" class="lg:w-72 lg:flex-shrink-0">
             <!-- Mobile top bar with toggle -->
             <div class="lg:hidden flex items-center justify-between bg-white px-4 py-3 shadow-sm">
                 <a href="{{ $dashboardRoute ? route($dashboardRoute) : '/' }}" class="flex items-center gap-2">
@@ -415,6 +420,15 @@
                         </button>
                     @endif
 
+                    @if (auth()->user()->role === 'hrd' && ! session('impersonator_id'))
+                        <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-hrd-name'))" title="Nama HRD pada PDF"
+                                class="p-2.5 rounded-xl text-slate-500 hover:bg-slate-100 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M21 3l-7 7M8 21H3v-5M3 21l7-7"/>
+                            </svg>
+                        </button>
+                    @endif
+
                     <div class="flex items-center gap-3 pl-3 sm:pl-4 border-l border-slate-200">
                         <div class="text-right hidden sm:block">
                             <p class="text-sm font-bold text-slate-800 leading-tight">{{ auth()->user()->name }}</p>
@@ -441,6 +455,10 @@
         @include('partials.signature-setup-modal')
 
         @include('partials.signature-edit-modal')
+
+        @if (auth()->user()->role === 'hrd')
+            @include('partials.hrd-name-modal')
+        @endif
     @endunless
 
     @include('partials.confirm-modal')

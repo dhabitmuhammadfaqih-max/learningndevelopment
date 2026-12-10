@@ -22,6 +22,7 @@ class LearningController extends Controller
 
         $trainings = LearningTraining::query()
             ->where('is_draft', false)
+            ->whereNull('cancelled_at')
             ->visibleTo(Auth::user())
             ->when(in_array($type, ['internal', 'external'], true), fn ($q) => $q->where('type', $type))
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
@@ -33,14 +34,28 @@ class LearningController extends Controller
         return view('learning.index', compact('trainings', 'type', 'search'));
     }
 
-    public function schedule()
+    public function schedule(Request $request)
     {
+        $range = $request->string('range')->toString() ?: 'all';
+        $type = $request->string('type')->toString() ?: 'all';
+        $today = now()->startOfDay();
+
         $trainings = LearningRequest::with('training')
             ->where('proposer_id', Auth::id())
             ->where('is_registration', true)
             ->whereIn('status', [LearningRequest::STATUS_APPROVED, LearningRequest::STATUS_PRESENT])
             ->whereNotNull('training_id')
-            ->whereHas('training', fn ($query) => $query->where('is_draft', false))
+            ->whereHas('training', function ($query) use ($range, $type, $today) {
+                $query->where('is_draft', false)
+                    ->whereNull('cancelled_at')
+                    ->when(in_array($type, ['internal', 'external'], true), fn ($query) => $query->where('type', $type));
+
+                if ($range === 'week') {
+                    $query->whereBetween('start_date', [$today->copy()->startOfWeek(), $today->copy()->endOfWeek()]);
+                } elseif ($range === 'month') {
+                    $query->whereBetween('start_date', [$today->copy()->startOfMonth(), $today->copy()->endOfMonth()]);
+                }
+            })
             ->get()
             ->pluck('training')
             ->unique('id');
@@ -51,7 +66,7 @@ class LearningController extends Controller
                 ->values(),
         ]);
 
-        return view('learning.schedule', compact('schedule'));
+        return view('learning.schedule', compact('schedule', 'range', 'type'));
     }
 
     public function show(LearningTraining $training)
@@ -271,8 +286,90 @@ class LearningController extends Controller
             'requests as pending_participants_count' => fn ($query) => $query
                 ->where('is_registration', true)
                 ->where('status', LearningRequest::STATUS_PENDING),
+            'requests as approved_participants_count' => fn ($query) => $query
+                ->where('is_registration', true)
+                ->whereIn('status', LearningRequest::STATUSES_OCCUPYING_QUOTA),
         ])->latest('start_date')->get();
-        return view('admin.learning.index', compact('trainings'));
+
+        $active = $trainings->whereNull('cancelled_at');
+
+        $stats = [
+            'aktif' => $active->count(),
+            'mendatang' => $active->filter(fn ($training) => $training->start_date && $training->start_date->gte(now()->startOfDay()))->count(),
+            'menunggu' => $trainings->sum('pending_participants_count'),
+            'kuota_penuh' => $active->filter(fn ($training) => $training->quota && $training->approved_participants_count >= $training->quota)->count(),
+            'dibatalkan' => $trainings->whereNotNull('cancelled_at')->count(),
+        ];
+
+        return view('admin.learning.index', compact('trainings', 'stats'));
+    }
+
+    public function learningDashboard(Request $request)
+    {
+        $activeYear = (int) $request->input('tahun', \App\Support\ActivePeriod::year());
+        if ($activeYear < 2000 || $activeYear > 2100) {
+            $activeYear = \App\Support\ActivePeriod::year();
+        }
+
+        $trainingQuery = LearningTraining::query()
+            ->where('is_draft', false)
+            ->whereNull('cancelled_at')
+            ->whereYear('start_date', $activeYear);
+        $requestQuery = LearningRequest::query()
+            ->where(function ($query) use ($activeYear) {
+                $query->whereYear('proposed_start_date', $activeYear)
+                    ->orWhereHas('training', fn ($training) => $training->whereYear('start_date', $activeYear));
+            });
+        $bagian = trim($request->string('bagian')->toString());
+        if ($bagian !== '') {
+            $requestQuery->where('unit_kerja', $bagian);
+        }
+
+        $totalTrainings = (clone $trainingQuery)->count();
+        $completedTrainings = (clone $trainingQuery)
+            ->whereNotNull('start_date')
+            ->whereDate('start_date', '<', now()->toDateString())
+            ->whereNull('cancelled_at')
+            ->count();
+        $executionPercent = $totalTrainings > 0 ? min(100, (int) round($completedTrainings / $totalTrainings * 100)) : 0;
+        $pendingCount = (clone $requestQuery)->whereIn('status', [LearningRequest::STATUS_SUBMITTED, LearningRequest::STATUS_PENDING])->count();
+        $upcomingCount = (clone $trainingQuery)->whereNull('cancelled_at')->whereDate('start_date', '>=', now()->toDateString())->count();
+        $estimatedCostQuery = clone $requestQuery;
+        $estimatedCost = (int) $estimatedCostQuery
+            ->where('type', LearningRequest::TYPE_EXTERNAL)
+            ->where('status', LearningRequest::STATUS_APPROVED)
+            ->sum('estimated_price');
+
+        $requestTotal = (clone $requestQuery)->count();
+        $statusCounts = (clone $requestQuery)->select('status', DB::raw('count(*) as aggregate'))->groupBy('status')->pluck('aggregate', 'status');
+        $typeCounts = (clone $requestQuery)->select('type', DB::raw('count(*) as aggregate'))->groupBy('type')->pluck('aggregate', 'type');
+        $executedRequests = (clone $requestQuery)->where('status', LearningRequest::STATUS_PRESENT)->count();
+        $departments = (clone $requestQuery)->whereNotNull('unit_kerja')->where('unit_kerja', '<>', '')->distinct()->orderBy('unit_kerja')->pluck('unit_kerja');
+        $availableYears = LearningTraining::query()->whereNotNull('start_date')->pluck('start_date')
+            ->merge(LearningRequest::query()->whereNotNull('proposed_start_date')->pluck('proposed_start_date'))
+            ->map(fn ($date) => (int) \Illuminate\Support\Carbon::parse($date)->year)
+            ->push(\App\Support\ActivePeriod::year())->unique()->sortDesc()->values();
+
+        $recentRequests = (clone $requestQuery)->with(['proposer', 'training'])->latest()->limit(8)->get();
+        $trendTotal = $requestTotal ?: 0;
+        $trend = [
+            ['label' => 'Disetujui', 'value' => $statusCounts->get(LearningRequest::STATUS_APPROVED, 0)],
+            ['label' => 'Ditolak', 'value' => $statusCounts->get(LearningRequest::STATUS_REJECTED, 0)],
+            ['label' => 'Menunggu', 'value' => $pendingCount],
+            ['label' => 'Terlaksana', 'value' => $executedRequests],
+            ['label' => 'Internal', 'value' => $typeCounts->get(LearningRequest::TYPE_INTERNAL, 0)],
+            ['label' => 'External', 'value' => $typeCounts->get(LearningRequest::TYPE_EXTERNAL, 0)],
+        ];
+        foreach ($trend as &$item) {
+            $item['percent'] = $trendTotal ? (int) round($item['value'] / $trendTotal * 100) : 0;
+        }
+        unset($item);
+
+        return view('admin.learning.dashboard', compact(
+            'activeYear', 'availableYears', 'totalTrainings', 'completedTrainings', 'executionPercent',
+            'pendingCount', 'upcomingCount', 'estimatedCost', 'requestTotal', 'recentRequests',
+            'departments', 'trend', 'trendTotal'
+        ));
     }
 
     public function createTraining()
@@ -336,8 +433,52 @@ class LearningController extends Controller
         return redirect()->route('admin.learning.index')->with('success', 'Training berhasil dipublikasikan.');
     }
 
+    public function cancelTraining(Request $request, LearningTraining $training)
+    {
+        $data = $request->validate(['cancel_reason' => ['required', 'string', 'min:3', 'max:255']]);
+
+        if ($training->cancelled_at) {
+            return back()->with('error', 'Training sudah dibatalkan.');
+        }
+
+        $training->update(['cancelled_at' => now(), 'cancel_reason' => $data['cancel_reason']]);
+
+        foreach ($training->requests()->where('is_registration', true)->whereIn('status', [LearningRequest::STATUS_PENDING, LearningRequest::STATUS_APPROVED, LearningRequest::STATUS_PRESENT])->get() as $requestRow) {
+            Notification::create([
+                'user_id' => $requestRow->proposer_id,
+                'title' => 'Training Dibatalkan',
+                'body' => "Training {$training->title} dibatalkan. Alasan: {$data['cancel_reason']}",
+                'url' => route('learning.requests'),
+            ]);
+        }
+
+        return back()->with('success', 'Training dibatalkan dan peserta diberi notifikasi.');
+    }
+
+    public function exportParticipants(LearningTraining $training)
+    {
+        $rows = $training->requests()->where('is_registration', true)->with('proposer')->latest()->get();
+        $csv = "Nama,NIK,Unit Kerja,Status,Kehadiran,Catatan\n";
+
+        foreach ($rows as $row) {
+            $csv .= collect([$row->candidate_name, $row->proposer_nik, $row->unit_kerja, $row->statusLabel(), $row->attended_at?->format('Y-m-d H:i'), $row->attendance_note])->map(fn ($value) => '"'.str_replace('"', '""', (string) $value).'"')->implode(',')."\n";
+        }
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="peserta-'.Str::slug($training->title).'.csv"',
+        ]);
+    }
+
     public function destroyTraining(LearningTraining $training)
     {
+        if ($training->requests()->exists()) {
+            return back()->with('error', 'Training sudah punya riwayat peserta. Batalkan saja agar histori tetap tersimpan.');
+        }
+
+        Storage::disk('private')->delete(
+            $training->materials()->whereNotNull('file_path')->pluck('file_path')->all()
+        );
         $training->delete();
         return back()->with('success', 'Training berhasil dihapus.');
     }
@@ -370,7 +511,10 @@ class LearningController extends Controller
             ->latest()
             ->get();
 
-        return view('admin.learning.participants', compact('training', 'requests'));
+        return view('admin.learning.participants', [
+            'training' => $training,
+            'requests' => $requests,
+        ]);
     }
 
     public function materialsIndex(LearningTraining $training)
@@ -608,6 +752,7 @@ class LearningController extends Controller
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'end_time' => ['nullable', 'date_format:H:i', 'after_or_equal:start_time'],
             'location' => ['nullable', 'string', 'max:255'],
+            'trainer' => ['nullable', 'string', 'max:255'],
             'quota' => ['nullable', 'integer', 'min:1'],
             'visibility_type' => ['nullable', 'in:all,department,person'],
             'visibility_departments' => ['nullable', 'required_if:visibility_type,department', 'array', 'min:1'],

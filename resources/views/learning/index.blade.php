@@ -1,7 +1,7 @@
-<x-dashboard-layout title="Learning">
+<x-dashboard-layout title="Training">
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h2 class="text-2xl font-extrabold text-slate-800">Learning</h2>
+            <h2 class="text-2xl font-extrabold text-slate-800">Training</h2>
             <p class="mt-1 text-sm text-slate-500">Cari dan pilih pelatihan yang tersedia.</p>
         </div>
         <div class="flex flex-wrap gap-2">

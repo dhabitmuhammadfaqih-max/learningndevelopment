@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Concerns\FiltersByTahun;
 use App\Models\User;
+use App\Models\AppSetting;
 use App\Models\Feedback;
 use App\Services\NotificationTriggerService;
 use App\Models\AuditLog;
@@ -3326,7 +3327,7 @@ class HrdController extends Controller
             'atasan_penilai' => $toBase64($officialSupervisorFeedback->signature ?? null),
             'pejabat' => $toBase64($evaluation?->employee_signature),
             'hrd' => $toBase64($evaluation?->hrd_signature),
-            'hrd_name' => $evaluation?->hrd?->name ?? 'HRD & GA',
+            'hrd_name' => AppSetting::get('hrd_pdf_name') ?: ($evaluation?->hrd?->name ?? 'HRD & GA'),
             'korelasi' => $korelasiSignatures,
         ];
 

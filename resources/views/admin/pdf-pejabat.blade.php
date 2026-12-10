@@ -537,7 +537,7 @@
              kecil supaya label dekat dengan tanda tangannya sendiri. --}}
         <tr>
             <td style="text-align:center; font-weight:bold; font-size:9px; padding:42px 8px 0 8px;">
-                DEPT. HRD&amp;GA
+                DEPT HRD&amp;GA
             </td>
             <td></td>
             <td style="text-align:center; font-weight:bold; font-size:9px; padding:42px 8px 0 8px;">
@@ -579,7 +579,7 @@
         {{-- Row 7: Nama penanda tangan bawah --}}
         <tr>
             <td style="text-align:center; padding:0 8px;">
-                <span style="display:inline-block; border-bottom:1px solid #000; min-width:140px; padding-bottom:1px;">&nbsp;</span>
+                <span style="display:inline-block; border-bottom:1px solid #000; min-width:140px; padding-bottom:1px;">{{ \App\Models\AppSetting::get('hrd_pdf_name') ?: ($signatures['hrd_name'] ?? 'HRD & GA') }}</span>
             </td>
             <td></td>
             <td style="text-align:center; padding:0 4px;">

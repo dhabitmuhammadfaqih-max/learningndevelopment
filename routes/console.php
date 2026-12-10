@@ -11,3 +11,4 @@ Artisan::command('inspire', function () {
 // Hapus audit log yang lebih tua dari AUDIT_RETENTION_DAYS (config/audit.php).
 // Butuh cron `* * * * * php artisan schedule:run` aktif di server.
 Schedule::command('audit:prune')->dailyAt('02:00');
+Schedule::command('learning:remind')->dailyAt('07:00');

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class LearningFeedback extends Model
 {
+    protected $table = 'learning_feedbacks';
+
     protected $fillable = [
         'learning_training_id', 'user_id', 'rating_material', 'rating_trainer', 'comment',
     ];
