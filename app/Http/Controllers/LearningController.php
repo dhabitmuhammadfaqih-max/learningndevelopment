@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LearningFeedback;
+use App\Models\LearningMaterial;
 use App\Models\LearningRequest;
 use App\Models\LearningTraining;
 use App\Models\Notification;
@@ -9,6 +11,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class LearningController extends Controller
 {
@@ -55,7 +58,7 @@ class LearningController extends Controller
     {
         abort_if($training->is_draft || ! $training->isVisibleTo(Auth::user()), 404);
 
-        $training->load(['requests' => fn ($query) => $query
+        $training->load(['materials', 'feedbacks', 'requests' => fn ($query) => $query
             ->where('is_registration', true)
             ->whereIn('status', [LearningRequest::STATUS_APPROVED, LearningRequest::STATUS_PRESENT])
             ->with('proposer')]);
@@ -67,7 +70,101 @@ class LearningController extends Controller
             ->latest()
             ->first();
 
-        return view('learning.show', compact('training', 'myRequest'));
+        $canAccessContent = $this->canAccessTrainingContent($training);
+
+        return view('learning.show', [
+            'training' => $training,
+            'myRequest' => $myRequest,
+            'canAccessContent' => $canAccessContent,
+            'myFeedback' => $training->feedbacks->firstWhere('user_id', Auth::id()),
+        ]);
+    }
+
+    public function downloadMaterial(LearningTraining $training, LearningMaterial $material)
+    {
+        abort_unless((int) $material->learning_training_id === (int) $training->id, 404);
+        abort_unless($this->canAccessTrainingContent($training), 403);
+
+        if ($material->isLink()) {
+            return redirect()->away($material->url);
+        }
+
+        abort_unless($material->file_path && Storage::disk('private')->exists($material->file_path), 404);
+
+        return Storage::disk('private')->download($material->file_path, $material->file_name ?: $material->title);
+    }
+
+    public function storeFeedback(Request $request, LearningTraining $training)
+    {
+        abort_unless($this->canAccessTrainingContent($training), 403);
+
+        if ($training->start_date->isFuture()) {
+            return back()->with('error', 'Evaluasi baru bisa diisi setelah pelatihan dimulai.');
+        }
+
+        $data = $request->validate([
+            'rating_material' => ['required', 'integer', 'between:1,5'],
+            'rating_trainer' => ['required', 'integer', 'between:1,5'],
+            'comment' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        LearningFeedback::updateOrCreate(
+            ['learning_training_id' => $training->id, 'user_id' => Auth::id()],
+            $data
+        );
+
+        return back()->with('success', 'Evaluasi pelatihan tersimpan.');
+    }
+
+    public function storeMaterial(Request $request, LearningTraining $training)
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'in:file,link'],
+            'url' => ['required_if:type,link', 'nullable', 'url', 'max:2048'],
+            'file' => ['required_if:type,file', 'nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,mp4,mp3', 'max:51200'],
+        ]);
+
+        $path = null;
+        $fileName = null;
+        if ($data['type'] === 'file') {
+            $file = $request->file('file');
+            $fileName = $file->getClientOriginalName();
+            $path = 'learning/materials/'.$training->id.'/'.\Illuminate\Support\Str::uuid().'.'.$file->extension();
+            Storage::disk('private')->put($path, fopen($file->getPathname(), 'r'));
+        }
+
+        LearningMaterial::create([
+            'learning_training_id' => $training->id,
+            'title' => $data['title'],
+            'type' => $data['type'],
+            'file_path' => $path,
+            'file_name' => $fileName,
+            'url' => $data['type'] === 'link' ? $data['url'] : null,
+            'created_by' => Auth::id(),
+        ]);
+
+        return back()->with('success', 'Materi berhasil ditambahkan.');
+    }
+
+    public function destroyMaterial(LearningTraining $training, LearningMaterial $material)
+    {
+        abort_unless((int) $material->learning_training_id === (int) $training->id, 404);
+        if ($material->file_path) {
+            Storage::disk('private')->delete($material->file_path);
+        }
+        $material->delete();
+        return back()->with('success', 'Materi berhasil dihapus.');
+    }
+
+    private function canAccessTrainingContent(LearningTraining $training): bool
+    {
+        return $training->isVisibleTo(Auth::user())
+            && LearningRequest::where('training_id', $training->id)
+                ->where('proposer_id', Auth::id())
+                ->where('is_registration', true)
+                ->whereIn('status', [LearningRequest::STATUS_APPROVED, LearningRequest::STATUS_PRESENT])
+                ->exists();
     }
 
     public function requests()
@@ -274,6 +371,17 @@ class LearningController extends Controller
             ->get();
 
         return view('admin.learning.participants', compact('training', 'requests'));
+    }
+
+    public function materialsIndex(LearningTraining $training)
+    {
+        $training->load(['materials' => fn ($query) => $query->latest(), 'feedbacks.user']);
+
+        return view('admin.learning.materials', [
+            'training' => $training,
+            'avgMaterial' => round((float) $training->feedbacks->avg('rating_material'), 1),
+            'avgTrainer' => round((float) $training->feedbacks->avg('rating_trainer'), 1),
+        ]);
     }
 
     public function approveParticipant(LearningTraining $training, LearningRequest $learningRequest)

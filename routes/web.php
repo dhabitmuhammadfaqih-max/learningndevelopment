@@ -215,6 +215,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/pengajuan-external', [LearningController::class, 'storeRequest'])->name('requests.external');
             Route::get('/{training}', [LearningController::class, 'show'])->whereNumber('training')->name('show');
             Route::post('/{training}/daftar', [LearningController::class, 'storeRequest'])->whereNumber('training')->name('requests.store');
+            Route::get('/{training}/materi/{material}', [LearningController::class, 'downloadMaterial'])->whereNumber(['training', 'material'])->name('materials.download');
+            Route::post('/{training}/evaluasi', [LearningController::class, 'storeFeedback'])->whereNumber('training')->name('feedback.store');
             Route::post('/pengajuan/{learningRequest}/batalkan', [LearningController::class, 'cancelRegistration'])->whereNumber('learningRequest')->name('requests.cancel');
         });
 
@@ -550,6 +552,9 @@ Route::middleware('auth')->group(function () {
             Route::post('/learning/{training}/peserta/{learningRequest}/setujui', [LearningController::class, 'approveParticipant'])->name('learning.training.participants.approve');
             Route::post('/learning/{training}/peserta/{learningRequest}/tolak', [LearningController::class, 'rejectParticipant'])->name('learning.training.participants.reject');
             Route::post('/learning/{training}/peserta/{learningRequest}/kehadiran', [LearningController::class, 'markAttendance'])->name('learning.training.participants.attendance');
+            Route::get('/learning/{training}/materi', [LearningController::class, 'materialsIndex'])->name('learning.training.materials');
+            Route::post('/learning/{training}/materi', [LearningController::class, 'storeMaterial'])->name('learning.training.materials.store');
+            Route::delete('/learning/{training}/materi/{material}', [LearningController::class, 'destroyMaterial'])->whereNumber('material')->name('learning.training.materials.destroy');
             Route::put('/learning/{training}', [LearningController::class, 'updateTraining'])->name('learning.update');
             Route::delete('/learning/{training}', [LearningController::class, 'destroyTraining'])->name('learning.destroy');
             Route::get('/learning-pengajuan', [LearningController::class, 'adminRequests'])->name('learning.requests');

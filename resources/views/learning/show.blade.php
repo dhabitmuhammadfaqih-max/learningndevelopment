@@ -54,6 +54,34 @@
             @endif
         </section>
 
+        @if ($canAccessContent)
+            <section class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+                <h3 class="text-xl font-extrabold text-slate-800">Materi pelatihan</h3>
+                <div class="mt-4 space-y-2">
+                    @forelse ($training->materials as $material)
+                        <a href="{{ $material->isLink() ? $material->url : route('learning.materials.download', [$training, $material]) }}" @if($material->isLink()) target="_blank" rel="noopener" @endif class="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3 text-sm font-semibold text-blue-600 hover:bg-blue-50">
+                            <span>{{ $material->title }}</span><span class="text-xs text-slate-400">{{ $material->isLink() ? 'Buka link' : 'Unduh materi' }}</span>
+                        </a>
+                    @empty
+                        <p class="text-sm text-slate-400">Materi belum tersedia.</p>
+                    @endforelse
+                </div>
+            </section>
+            <section class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+                <h3 class="text-xl font-extrabold text-slate-800">Evaluasi pelatihan</h3>
+                @if ($training->start_date->isFuture())
+                    <p class="mt-3 text-sm text-slate-400">Evaluasi bisa diisi setelah pelatihan dimulai.</p>
+                @else
+                <form method="POST" action="{{ route('learning.feedback.store', $training) }}" class="mt-4 space-y-4">
+                    @csrf
+                    <div class="grid gap-4 sm:grid-cols-2"><label class="text-sm text-slate-500">Nilai materi<select name="rating_material" required class="mt-1 w-full rounded-xl border-slate-200"><option value="">Pilih nilai</option>@for($i=5;$i>=1;$i--)<option value="{{ $i }}" @selected(old('rating_material', $myFeedback?->rating_material) == $i)>{{ $i }} / 5</option>@endfor</select></label><label class="text-sm text-slate-500">Nilai instruktur<select name="rating_trainer" required class="mt-1 w-full rounded-xl border-slate-200"><option value="">Pilih nilai</option>@for($i=5;$i>=1;$i--)<option value="{{ $i }}" @selected(old('rating_trainer', $myFeedback?->rating_trainer) == $i)>{{ $i }} / 5</option>@endfor</select></label></div>
+                    <textarea name="comment" maxlength="2000" placeholder="Komentar (opsional)" class="w-full rounded-xl border-slate-200">{{ old('comment', $myFeedback?->comment) }}</textarea>
+                    <button class="rounded-full bg-blue-600 px-5 py-3 text-sm font-bold text-white">Simpan evaluasi</button>
+                </form>
+                @endif
+            </section>
+        @endif
+
         @if ($myRequest)
             <section class="rounded-3xl border border-amber-100 bg-amber-50 p-6 shadow-sm sm:p-8">
                 <h3 class="text-xl font-extrabold text-amber-900">Pendaftaran sudah dikirim</h3>

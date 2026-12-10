@@ -39,6 +39,16 @@ class LearningTraining extends Model
         return $this->belongsToMany(User::class, 'learning_training_user');
     }
 
+    public function materials()
+    {
+        return $this->hasMany(LearningMaterial::class, 'learning_training_id');
+    }
+
+    public function feedbacks()
+    {
+        return $this->hasMany(LearningFeedback::class, 'learning_training_id');
+    }
+
     /** Jumlah peserta yang sudah memakai slot kuota (approved/hadir). */
     public function approvedParticipantCount(): int
     {
