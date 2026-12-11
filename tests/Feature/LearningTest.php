@@ -759,3 +759,24 @@ it('hanya menampilkan pengajuan milik pengguna yang login', function () {
         ->assertOk()
         ->assertDontSee('Pelatihan Milik Orang Lain');
 });
+
+it('membuat training hanya dengan tahun dan bulan rencana', function () {
+    $hrd = User::factory()->create(['role' => 'hrd']);
+
+    $this->actingAs($hrd)->post(route('admin.learning.store'), [
+        'type' => 'external',
+        'title' => 'Training Bulan Depan',
+        'planned_year' => 2026,
+        'planned_month' => 8,
+    ])->assertRedirect(route('admin.learning.index'));
+
+    $training = LearningTraining::where('title', 'Training Bulan Depan')->firstOrFail();
+
+    expect($training->hasFixedDate())->toBeFalse()
+        ->and($training->start_date->toDateString())->toBe('2026-08-01')
+        ->and($training->dateLabel())->toContain('2026');
+
+    $this->actingAs($hrd)->get(route('admin.learning.edit', $training))
+        ->assertOk()
+        ->assertSee('Bulan rencana');
+});

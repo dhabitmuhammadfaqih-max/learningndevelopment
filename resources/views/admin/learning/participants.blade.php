@@ -10,6 +10,7 @@
                     <span class="rounded-full bg-emerald-50 px-3 py-2 text-emerald-700">Hadir: {{ $requests->where('status', \App\Models\LearningRequest::STATUS_PRESENT)->count() }}</span>
                     <span class="rounded-full bg-red-50 px-3 py-2 text-red-700">Tidak hadir: {{ $requests->where('status', \App\Models\LearningRequest::STATUS_ABSENT)->count() }}</span>
                     @if ($training->quota)<span class="rounded-full bg-amber-50 px-3 py-2 text-amber-700">Sisa kuota: {{ $training->remainingQuota() }}</span>@endif
+                    <a href="{{ route('admin.learning.training.post-test', $training) }}" class="rounded-full bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Post Test</a>
                     <a href="{{ route('admin.learning.training.participants.export', $training) }}" class="rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">Export CSV</a>
                 </div>
             </div>
@@ -38,8 +39,8 @@
                                             <form method="POST" action="{{ route('admin.learning.training.participants.reject', [$training, $row]) }}" class="flex gap-2"><input name="decision_note" required minlength="3" placeholder="Alasan penolakan" class="w-44 rounded-xl border-slate-200 text-xs"><button class="rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white">Tolak</button></form>
                                         </div>
                                     @elseif (in_array($row->status, [\App\Models\LearningRequest::STATUS_APPROVED, \App\Models\LearningRequest::STATUS_PRESENT, \App\Models\LearningRequest::STATUS_ABSENT], true))
-                                        @if ($training->start_date->isFuture())
-                                            <span class="text-xs text-slate-400">Absensi dibuka {{ $training->start_date->format('d-m-Y') }}</span>
+                                        @if (! $training->hasFixedDate() || $training->start_date->isFuture())
+                                            <span class="text-xs text-slate-400">Absensi dibuka setelah tanggal pasti ditentukan: {{ $training->dateLabel() }}</span>
                                         @else
                                             <form method="POST" action="{{ route('admin.learning.training.participants.attendance', [$training, $row]) }}" class="flex flex-wrap items-center gap-2">
                                                 @csrf

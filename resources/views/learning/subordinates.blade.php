@@ -15,7 +15,7 @@
                         <div>
                             <h3 class="font-bold text-slate-800">{{ $row->training_title }}</h3>
                             <p class="mt-1 text-sm text-slate-500">{{ $row->proposer->name ?? '-' }} · {{ $row->candidate_name }} · {{ $row->unit_kerja ?: '-' }}</p>
-                            <p class="mt-1 text-sm text-slate-500">{{ $row->proposed_start_date->format('d-m-Y') }} · {{ ucfirst($row->type) }}</p>
+                            <p class="mt-1 text-sm text-slate-500">{{ optional($row->proposed_start_date)->format('d-m-Y') ?: 'Tanggal belum ditentukan' }} · {{ ucfirst($row->type) }}</p>
                         </div>
                         <span class="h-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{{ ucfirst($row->status) }}</span>
                     </div>

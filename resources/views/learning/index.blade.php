@@ -49,7 +49,7 @@
                         <div class="my-5 h-px bg-slate-100"></div>
                         <div class="mt-auto flex items-end justify-between gap-3">
                             <div>
-                                <p class="text-sm font-bold text-slate-800">{{ $training->start_date->translatedFormat('d M Y') }}</p>
+                                <p class="text-sm font-bold text-slate-800">{{ $training->dateLabel() }}</p>
                                 <p class="mt-0.5 text-xs text-slate-400">{{ $training->start_time?->format('H:i') ? $training->start_time->format('H:i').($training->end_time ? ' – '.$training->end_time->format('H:i') : '').' · ' : '' }}{{ $training->location ?: 'Lokasi menyusul' }}</p>
                             </div>
                             <span class="inline-flex items-center gap-1 rounded-full bg-amber-400 px-4 py-2 text-xs font-bold text-slate-900">Lihat Detail <span aria-hidden="true">›</span></span>

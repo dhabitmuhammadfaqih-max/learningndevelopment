@@ -22,6 +22,7 @@ class LearningReminder extends Command
             $date = now()->addDays($days)->toDateString();
 
             $trainings = LearningTraining::where('is_draft', false)
+                ->whereNull('planned_month')
                 ->whereDate('start_date', $date)
                 ->with(['requests' => fn ($query) => $query
                     ->where('is_registration', true)

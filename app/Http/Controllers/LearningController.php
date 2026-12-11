@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\LearningFeedback;
 use App\Models\LearningMaterial;
+use App\Models\LearningPostTestAttempt;
+use App\Models\LearningPostTestQuestion;
 use App\Models\LearningRequest;
 use App\Models\LearningTraining;
 use App\Models\Notification;
@@ -12,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class LearningController extends Controller
 {
@@ -92,6 +95,7 @@ class LearningController extends Controller
             'myRequest' => $myRequest,
             'canAccessContent' => $canAccessContent,
             'myFeedback' => $training->feedbacks->firstWhere('user_id', Auth::id()),
+            'canTakePostTest' => $this->hasCompletedTraining($training),
         ]);
     }
 
@@ -109,13 +113,51 @@ class LearningController extends Controller
         return Storage::disk('private')->download($material->file_path, $material->file_name ?: $material->title);
     }
 
+    public function postTest(LearningTraining $training)
+    {
+        abort_unless($this->hasCompletedTraining($training), 403);
+
+        $attempt = LearningPostTestAttempt::where('learning_training_id', $training->id)
+            ->where('user_id', Auth::id())
+            ->first();
+
+        return view('learning.post-test', [
+            'training' => $training,
+            'questions' => $training->postTestQuestions,
+            'attempt' => $attempt,
+            'myFeedback' => $training->feedbacks()->where('user_id', Auth::id())->first(),
+        ]);
+    }
+
+    public function submitPostTest(Request $request, LearningTraining $training)
+    {
+        abort_unless($this->hasCompletedTraining($training), 403);
+
+        $questions = $training->postTestQuestions;
+        abort_if($questions->isEmpty(), 404);
+
+        $data = $request->validate(['answers' => ['required', 'array']]);
+        $answers = collect($data['answers'])->map(fn ($answer) => strtolower((string) $answer))->all();
+        $correct = $questions->filter(fn ($question) => ($answers[$question->id] ?? null) === strtolower($question->correct_option))->count();
+        $total = $questions->count();
+
+        LearningPostTestAttempt::updateOrCreate(
+            ['learning_training_id' => $training->id, 'user_id' => Auth::id()],
+            [
+                'score' => (int) round($correct / $total * 100),
+                'correct_count' => $correct,
+                'question_count' => $total,
+                'answers' => $answers,
+                'submitted_at' => now(),
+            ]
+        );
+
+        return redirect()->route('learning.post-test', $training)->with('success', 'Post test berhasil dikirim.');
+    }
+
     public function storeFeedback(Request $request, LearningTraining $training)
     {
-        abort_unless($this->canAccessTrainingContent($training), 403);
-
-        if ($training->start_date->isFuture()) {
-            return back()->with('error', 'Evaluasi baru bisa diisi setelah pelatihan dimulai.');
-        }
+        abort_unless($this->hasCompletedTraining($training), 403);
 
         $data = $request->validate([
             'rating_material' => ['required', 'integer', 'between:1,5'],
@@ -172,6 +214,17 @@ class LearningController extends Controller
         return back()->with('success', 'Materi berhasil dihapus.');
     }
 
+    private function hasCompletedTraining(LearningTraining $training): bool
+    {
+        return $training->hasEnded()
+            && $training->isVisibleTo(Auth::user())
+            && LearningRequest::where('training_id', $training->id)
+                ->where('proposer_id', Auth::id())
+                ->where('is_registration', true)
+                ->where('status', LearningRequest::STATUS_PRESENT)
+                ->exists();
+    }
+
     private function canAccessTrainingContent(LearningTraining $training): bool
     {
         return $training->isVisibleTo(Auth::user())
@@ -193,7 +246,7 @@ class LearningController extends Controller
         $externalProposal = ! $training;
 
         if ($training && ! $training->isRegistrationOpen()) {
-            return back()->with('error', 'Pendaftaran training sudah ditutup karena kuota penuh atau tanggal training sudah lewat.');
+            return back()->with('error', 'Pendaftaran training belum dibuka. HRD harus menetapkan tanggal pasti lebih dulu, atau kuota sudah penuh / tanggal sudah lewat.');
         }
 
         if ($training && LearningRequest::where('training_id', $training->id)
@@ -206,7 +259,9 @@ class LearningController extends Controller
 
         $rules = [
             'candidate_name' => ['required', 'string', 'max:255'],
-            'proposed_start_date' => ['required', 'date'],
+            // Registrasi training memakai jadwal training itu sendiri; hanya
+            // usulan external (tanpa training) yang meminta tanggal.
+            'proposed_start_date' => [$externalProposal ? 'required' : 'nullable', 'date'],
             'proposed_start_time' => ['nullable', 'date_format:H:i'],
             'proposed_end_date' => ['nullable', 'date', 'after_or_equal:proposed_start_date'],
             'proposed_end_time' => ['nullable', 'date_format:H:i', 'after_or_equal:proposed_start_time'],
@@ -232,10 +287,10 @@ class LearningController extends Controller
             'proposer_nik' => $user->nik,
             'training_title' => $externalProposal ? $data['training_title'] : $training->title,
             'proposal_note' => $externalProposal ? ($data['proposal_note'] ?? null) : null,
-            'proposed_start_date' => $data['proposed_start_date'],
-            'proposed_start_time' => $data['proposed_start_time'] ?? null,
-            'proposed_end_date' => $data['proposed_end_date'] ?? null,
-            'proposed_end_time' => $data['proposed_end_time'] ?? null,
+            'proposed_start_date' => $externalProposal ? $data['proposed_start_date'] : $training->start_date,
+            'proposed_start_time' => $externalProposal ? ($data['proposed_start_time'] ?? null) : $training->start_time,
+            'proposed_end_date' => $externalProposal ? ($data['proposed_end_date'] ?? null) : $training->end_date,
+            'proposed_end_time' => $externalProposal ? ($data['proposed_end_time'] ?? null) : $training->end_time,
             'unit_kerja' => $data['unit_kerja'] ?? $user->unit_kerja,
             'estimated_price' => $needsPrice ? $data['estimated_price'] : null,
             'status' => $externalProposal ? LearningRequest::STATUS_SUBMITTED : LearningRequest::STATUS_PENDING,
@@ -517,6 +572,40 @@ class LearningController extends Controller
         ]);
     }
 
+    public function postTestQuestions(LearningTraining $training)
+    {
+        $training->load(['postTestQuestions']);
+
+        return view('admin.learning.post-test', [
+            'training' => $training,
+            'questions' => $training->postTestQuestions,
+            'attempts' => $training->postTestAttempts()->with('user')->latest()->get(),
+        ]);
+    }
+
+    public function storePostTestQuestion(Request $request, LearningTraining $training)
+    {
+        $data = $request->validate([
+            'question' => ['required', 'string', 'max:2000'],
+            'option_a' => ['required', 'string', 'max:255'],
+            'option_b' => ['required', 'string', 'max:255'],
+            'option_c' => ['required', 'string', 'max:255'],
+            'option_d' => ['required', 'string', 'max:255'],
+            'correct_option' => ['required', 'in:a,b,c,d'],
+        ]);
+        $data['position'] = $training->postTestQuestions()->max('position') + 1;
+        $training->postTestQuestions()->create($data);
+
+        return back()->with('success', 'Soal post test berhasil ditambahkan.');
+    }
+
+    public function destroyPostTestQuestion(LearningTraining $training, LearningPostTestQuestion $question)
+    {
+        abort_unless((int) $question->learning_training_id === (int) $training->id, 404);
+        $question->delete();
+        return back()->with('success', 'Soal post test dihapus.');
+    }
+
     public function materialsIndex(LearningTraining $training)
     {
         $training->load(['materials' => fn ($query) => $query->latest(), 'feedbacks.user']);
@@ -616,8 +705,8 @@ class LearningController extends Controller
             404
         );
 
-        if ($training->start_date->isFuture()) {
-            return back()->with('error', 'Kehadiran baru bisa diisi setelah tanggal training dimulai.');
+        if (! $training->hasFixedDate() || $training->start_date->isFuture()) {
+            return back()->with('error', 'Kehadiran baru bisa diisi setelah HRD menetapkan tanggal pasti training.');
         }
 
         if (! in_array($learningRequest->status, [
@@ -733,6 +822,7 @@ class LearningController extends Controller
     private function trainingFormData(array $extra = []): array
     {
         return array_merge([
+            'training' => null,
             'departments' => User::whereNotNull('departemen')
                 ->distinct()
                 ->orderBy('departemen')
@@ -747,7 +837,11 @@ class LearningController extends Controller
             'type' => ['required', 'in:internal,external'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'start_date' => ['required', 'date'],
+            'participants_text' => ['nullable', 'string', 'max:10000'],
+            'training_material' => ['nullable', 'string', 'max:10000'],
+            'planned_year' => ['nullable', 'required_with:planned_month', 'integer', 'min:2026', 'max:2100'],
+            'planned_month' => ['nullable', 'required_with:planned_year', 'integer', 'between:1,12'],
+            'start_date' => ['nullable', 'date'],
             'start_time' => ['nullable', 'date_format:H:i'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'end_time' => ['nullable', 'date_format:H:i', 'after_or_equal:start_time'],
@@ -760,6 +854,19 @@ class LearningController extends Controller
             'target_user_ids' => ['nullable', 'required_if:visibility_type,person', 'array', 'min:1'],
             'target_user_ids.*' => ['integer', 'exists:users,id'],
         ]);
+        if (empty($data['start_date'])) {
+            // Tanggal & jam menyusul H-30. Kalau tahun + bulan diisi, simpan sebagai
+            // anchor tanggal 1 supaya jadwal masih bisa dikelompokkan per bulan.
+            $data['start_date'] = ! empty($data['planned_year']) && ! empty($data['planned_month'])
+                ? \Carbon\Carbon::create($data['planned_year'], $data['planned_month'], 1)->toDateString()
+                : null;
+            $data['end_date'] = null;
+            $data['end_time'] = null;
+        } else {
+            $data['planned_year'] = null;
+            $data['planned_month'] = null;
+        }
+
         $data['visibility_type'] = $data['visibility_type'] ?? 'all';
         if ($data['visibility_type'] !== 'department') {
             $data['visibility_departments'] = null;

@@ -3,6 +3,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <a href="{{ route('admin.learning.index') }}" class="text-sm text-blue-600">← Kelola Training</a>
+                <a href="{{ route('admin.learning.training.post-test', $training) }}" class="mt-3 inline-flex rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Kelola Post Test</a>
                 <h2 class="mt-2 text-2xl font-extrabold text-slate-800">Materi: {{ $training->title }}</h2>
             </div>
             <div class="flex gap-2 text-xs font-semibold"><span class="rounded-full bg-blue-50 px-3 py-2 text-blue-700">Materi {{ $training->materials->count() }}</span><span class="rounded-full bg-amber-50 px-3 py-2 text-amber-700">Evaluasi {{ $training->feedbacks->count() }}</span></div>

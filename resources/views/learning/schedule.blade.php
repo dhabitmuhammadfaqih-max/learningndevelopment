@@ -34,10 +34,11 @@
                     @forelse ($items as $training)
                         @php
                             $date = $training->start_date;
-                            $dayLabel = $date && $date->isToday() ? 'Hari ini' : ($date && $date->isTomorrow() ? 'Besok' : optional($date)->translatedFormat('l'));
+                            $fixed = $training->hasFixedDate();
+                            $dayLabel = ! $fixed ? $training->dateLabel() : ($date && $date->isToday() ? 'Hari ini' : ($date && $date->isTomorrow() ? 'Besok' : optional($date)->translatedFormat('l')));
                         @endphp
                         @if ($loop->first || optional($items[$loop->index - 1]->start_date)->toDateString() !== optional($date)->toDateString())
-                            <div class="flex items-baseline gap-3 rounded-xl bg-blue-50/70 px-4 py-3"><h3 class="font-extrabold text-slate-800">{{ $dayLabel }}</h3><span class="text-sm text-slate-400">{{ optional($date)->translatedFormat('d F Y') }}</span></div>
+                            <div class="flex items-baseline gap-3 rounded-xl bg-blue-50/70 px-4 py-3"><h3 class="font-extrabold text-slate-800">{{ $dayLabel }}</h3><span class="text-sm text-slate-400">{{ $fixed ? optional($date)->translatedFormat('d F Y') : 'Tanggal menyusul' }}</span></div>
                         @endif
                         <article :class="openId === {{ $training->id }} ? 'border-blue-400 ring-1 ring-blue-100' : 'border-slate-100'" class="rounded-2xl border bg-white p-5 shadow-sm transition">
                             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -58,7 +59,7 @@
                             <div x-show="openId === {{ $training->id }}" x-cloak x-transition class="mt-4 border-t border-slate-100 pt-4">
                                 <p class="text-sm leading-6 text-slate-500">{{ $training->description ?: 'Tidak ada deskripsi tambahan untuk pelatihan ini.' }}</p>
                                 <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-500">
-                                    <span><span class="text-slate-400">Tanggal:</span> {{ $training->start_date->translatedFormat('d M Y') }}</span>
+                                    <span><span class="text-slate-400">Tanggal:</span> {{ $training->dateLabel() }}</span>
                                     <span><span class="text-slate-400">Jam:</span> {{ $training->start_time?->format('H:i') ?: 'Belum ditentukan' }}{{ $training->end_time ? ' – '.$training->end_time->format('H:i') : '' }}</span>
                                     <span><span class="text-slate-400">Lokasi:</span> {{ $training->location ?: 'Menyusul' }}</span>
                                     <span><span class="text-slate-400">Jenis:</span> {{ ucfirst($training->type) }}</span>

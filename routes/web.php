@@ -10,6 +10,7 @@ use App\Http\Controllers\AuditLogController;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\FcmController;
 use App\Http\Controllers\LearningController;
+use App\Http\Controllers\LearningTrainingImportController;
 use Illuminate\Support\Facades\Storage;
 
 /*
@@ -217,6 +218,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/{training}/daftar', [LearningController::class, 'storeRequest'])->whereNumber('training')->name('requests.store');
             Route::get('/{training}/materi/{material}', [LearningController::class, 'downloadMaterial'])->whereNumber(['training', 'material'])->name('materials.download');
             Route::post('/{training}/evaluasi', [LearningController::class, 'storeFeedback'])->whereNumber('training')->name('feedback.store');
+            Route::get('/{training}/post-test', [LearningController::class, 'postTest'])->whereNumber('training')->name('post-test');
+            Route::post('/{training}/post-test', [LearningController::class, 'submitPostTest'])->whereNumber('training')->name('post-test.submit');
             Route::post('/pengajuan/{learningRequest}/batalkan', [LearningController::class, 'cancelRegistration'])->whereNumber('learningRequest')->name('requests.cancel');
         });
 
@@ -545,6 +548,11 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/learning-dashboard', [LearningController::class, 'learningDashboard'])->name('learning.dashboard');
             Route::get('/learning', [LearningController::class, 'adminIndex'])->name('learning.index');
+            Route::get('/learning/import', [LearningTrainingImportController::class, 'create'])->name('learning.import');
+            Route::post('/learning/import/preview', [LearningTrainingImportController::class, 'preview'])->name('learning.import.preview');
+            Route::post('/learning/import', [LearningTrainingImportController::class, 'store'])->name('learning.import.store');
+            Route::post('/learning/import/batal', [LearningTrainingImportController::class, 'cancel'])->name('learning.import.cancel');
+            Route::get('/learning/import/template', [LearningTrainingImportController::class, 'template'])->name('learning.import.template');
             Route::get('/learning/buat', [LearningController::class, 'createTraining'])->name('learning.create');
             Route::get('/learning/buat/{learningRequest}', [LearningController::class, 'createTrainingFromRequest'])->name('learning.create-from-request');
             Route::post('/learning', [LearningController::class, 'storeTraining'])->name('learning.store');
@@ -555,6 +563,9 @@ Route::middleware('auth')->group(function () {
             Route::post('/learning/{training}/peserta/{learningRequest}/tolak', [LearningController::class, 'rejectParticipant'])->name('learning.training.participants.reject');
             Route::post('/learning/{training}/peserta/{learningRequest}/kehadiran', [LearningController::class, 'markAttendance'])->name('learning.training.participants.attendance');
             Route::get('/learning/{training}/materi', [LearningController::class, 'materialsIndex'])->name('learning.training.materials');
+            Route::get('/learning/{training}/post-test', [LearningController::class, 'postTestQuestions'])->name('learning.training.post-test');
+            Route::post('/learning/{training}/post-test', [LearningController::class, 'storePostTestQuestion'])->name('learning.training.post-test.store');
+            Route::delete('/learning/{training}/post-test/{question}', [LearningController::class, 'destroyPostTestQuestion'])->whereNumber('question')->name('learning.training.post-test.destroy');
             Route::post('/learning/{training}/materi', [LearningController::class, 'storeMaterial'])->name('learning.training.materials.store');
             Route::delete('/learning/{training}/materi/{material}', [LearningController::class, 'destroyMaterial'])->whereNumber('material')->name('learning.training.materials.destroy');
             Route::put('/learning/{training}', [LearningController::class, 'updateTraining'])->name('learning.update');
