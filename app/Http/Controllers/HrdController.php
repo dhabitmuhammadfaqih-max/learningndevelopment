@@ -3050,7 +3050,7 @@ class HrdController extends Controller
         // jadi PDF-nya dibuat lewat method terpisah di bawah supaya
         // tidak nyampur dengan logika PDF pegawai selanjutnya di sini.
         if ($employee->role === 'pejabat') {
-            return $this->officialPdf($employee, $tahun, $bypass);
+            return $this->officialPdf($employee, $tahun, $bypass, $request->boolean('print'));
         }
 
         $feedbacks = Feedback::where('employee_id', $id)
@@ -3198,11 +3198,13 @@ class HrdController extends Controller
             ['subject' => $employee, 'meta' => ['tahun' => $tahun, 'force_bypass' => $bypass]]
         );
 
-        return $pdf->download(
-            'penilaian-' .
-            str_replace(' ', '-', strtolower($employee->name)) .
-            '.pdf'
-        );
+        $namaFile = 'penilaian-' . str_replace(' ', '-', strtolower($employee->name)) . '.pdf';
+
+        // Cetak langsung (tanpa unduh): dompdf mengirim PDF inline sehingga
+        // langsung tampil di tab baru dan bisa di-print dari dialog browser.
+        return $request->boolean('print')
+            ? $pdf->stream($namaFile)
+            : $pdf->download($namaFile);
     }
 
     /**
@@ -3211,7 +3213,7 @@ class HrdController extends Controller
      * tanggapan pejabat -> pdf), tapi sumbernya OfficialEvaluation,
      * bukan Evaluation/SupervisorFeedback, jadi dipisah di sini.
      */
-    private function officialPdf(User $pejabat, ?int $tahun = null, array $bypass = [])
+    private function officialPdf(User $pejabat, ?int $tahun = null, array $bypass = [], bool $print = false)
     {
         $feedbacks = Feedback::where('employee_id', $pejabat->id)
             ->with('reviewer')
@@ -3345,11 +3347,13 @@ class HrdController extends Controller
             ['subject' => $pejabat, 'meta' => ['tahun' => $tahunLog, 'force_bypass' => $bypass]]
         );
 
-        return $pdf->download(
-            'penilaian-pejabat-' .
-            str_replace(' ', '-', strtolower($pejabat->name)) .
-            '.pdf'
-        );
+        $namaFile = 'penilaian-pejabat-' . str_replace(' ', '-', strtolower($pejabat->name)) . '.pdf';
+
+        // Sama seperti versi pegawai: 'print=1' -> inline (siap cetak),
+        // tanpa parameter tetap unduh seperti biasa.
+        return $print
+            ? $pdf->stream($namaFile)
+            : $pdf->download($namaFile);
     }
 
     /**

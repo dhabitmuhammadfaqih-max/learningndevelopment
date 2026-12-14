@@ -47,9 +47,16 @@
     </ul>
 
     @if($ready)
-        <div style="text-align:center;">
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            {{-- Cetak: PDF dikirim inline (print=1) dan dibuka di tab baru,
+                 jadi bisa langsung di-print dari dialog browser tanpa
+                 menyimpan file dulu. --}}
+            <a href="{{ route('admin.pdf', ['id' => $employee->id, 'tahun' => $tahun, 'print' => 1]) }}"
+               target="_blank" rel="noopener">
+                <button type="button">&#128424; Cetak PDF Penilaian</button>
+            </a>
             <a href="{{ route('admin.pdf', ['id' => $employee->id, 'tahun' => $tahun]) }}">
-                <button type="button">&#128196; Generate PDF Penilaian</button>
+                <button type="button">&#128196; Download PDF Penilaian</button>
             </a>
         </div>
     @else
@@ -70,7 +77,10 @@
                 </label>
             @endforeach
 
-            <div style="text-align:center;margin-top:14px;">
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px;">
+                <button type="submit" id="{{ $formId }}-print-btn" name="print" value="1" formtarget="_blank" disabled style="opacity:.5;cursor:not-allowed;">
+                    &#128424; Force Cetak PDF
+                </button>
                 <button type="submit" id="{{ $formId }}-btn" disabled style="opacity:.5;cursor:not-allowed;">
                     &#11015; Force Download PDF
                 </button>
@@ -81,13 +91,16 @@
             (function () {
                 var form = document.getElementById(@json($formId));
                 var btn  = document.getElementById(@json($formId . '-btn'));
-                if (!form || !btn) return;
+                var printBtn = document.getElementById(@json($formId . '-print-btn'));
+                if (!form || !btn || !printBtn) return;
                 var boxes = form.querySelectorAll('.force-pdf-check');
                 function sync() {
                     var all = Array.prototype.every.call(boxes, function (b) { return b.checked; });
-                    btn.disabled = !all;
-                    btn.style.opacity = all ? '1' : '.5';
-                    btn.style.cursor  = all ? 'pointer' : 'not-allowed';
+                    [btn, printBtn].forEach(function (b) {
+                        b.disabled = !all;
+                        b.style.opacity = all ? '1' : '.5';
+                        b.style.cursor  = all ? 'pointer' : 'not-allowed';
+                    });
                 }
                 boxes.forEach(function (b) { b.addEventListener('change', sync); });
                 sync();
