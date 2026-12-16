@@ -65,4 +65,9 @@ class LearningRequest extends Model
     {
         return $this->belongsTo(User::class, 'decided_by');
     }
+
+    public function trainingEvaluation()
+    {
+        return $this->hasOne(LearningEvaluation::class, 'learning_request_id');
+    }
 }

@@ -54,6 +54,11 @@ class LearningTraining extends Model
         return $this->hasMany(LearningFeedback::class, 'learning_training_id');
     }
 
+    public function evaluations()
+    {
+        return $this->hasMany(LearningEvaluation::class, 'learning_training_id');
+    }
+
     public function postTestQuestions()
     {
         return $this->hasMany(LearningPostTestQuestion::class, 'learning_training_id')->orderBy('position')->orderBy('id');

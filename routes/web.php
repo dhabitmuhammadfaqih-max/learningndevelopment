@@ -10,6 +10,7 @@ use App\Http\Controllers\AuditLogController;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\FcmController;
 use App\Http\Controllers\LearningController;
+use App\Http\Controllers\LearningEvaluationController;
 use App\Http\Controllers\LearningTrainingImportController;
 use Illuminate\Support\Facades\Storage;
 
@@ -218,6 +219,11 @@ Route::middleware('auth')->group(function () {
             Route::post('/{training}/daftar', [LearningController::class, 'storeRequest'])->whereNumber('training')->name('requests.store');
             Route::get('/{training}/materi/{material}', [LearningController::class, 'downloadMaterial'])->whereNumber(['training', 'material'])->name('materials.download');
             Route::post('/{training}/evaluasi', [LearningController::class, 'storeFeedback'])->whereNumber('training')->name('feedback.store');
+            Route::get('/evaluasi-pelatihan', [LearningEvaluationController::class, 'index'])->name('evaluations.index');
+            Route::get('/evaluasi-pelatihan/{training}', [LearningEvaluationController::class, 'form'])->whereNumber('training')->name('evaluations.form');
+            Route::post('/evaluasi-pelatihan/{training}', [LearningEvaluationController::class, 'store'])->whereNumber('training')->name('evaluations.store');
+            Route::get('/evaluasi-pelatihan/atasan/{evaluation}', [LearningEvaluationController::class, 'supervisor'])->whereNumber('evaluation')->name('evaluations.supervisor');
+            Route::post('/evaluasi-pelatihan/atasan/{evaluation}', [LearningEvaluationController::class, 'supervisorStore'])->whereNumber('evaluation')->name('evaluations.supervisor.store');
             Route::get('/{training}/post-test', [LearningController::class, 'postTest'])->whereNumber('training')->name('post-test');
             Route::post('/{training}/post-test', [LearningController::class, 'submitPostTest'])->whereNumber('training')->name('post-test.submit');
             Route::post('/pengajuan/{learningRequest}/batalkan', [LearningController::class, 'cancelRegistration'])->whereNumber('learningRequest')->name('requests.cancel');
@@ -572,6 +578,11 @@ Route::middleware('auth')->group(function () {
             Route::post('/learning/{training}/batalkan', [LearningController::class, 'cancelTraining'])->name('learning.cancel');
             Route::delete('/learning/{training}', [LearningController::class, 'destroyTraining'])->name('learning.destroy');
             Route::get('/learning-pengajuan', [LearningController::class, 'adminRequests'])->name('learning.requests');
+            Route::get('/learning-evaluasi', [LearningEvaluationController::class, 'adminIndex'])->name('learning.evaluations.index');
+            Route::get('/learning-evaluasi/{evaluation}', [LearningEvaluationController::class, 'adminShow'])->whereNumber('evaluation')->name('learning.evaluations.show');
+            Route::post('/learning-evaluasi/{evaluation}/buka-kembali', [LearningEvaluationController::class, 'reopen'])->whereNumber('evaluation')->name('learning.evaluations.reopen');
+            Route::get('/learning-evaluasi/{evaluation}/excel', [LearningEvaluationController::class, 'export'])->whereNumber('evaluation')->name('learning.evaluations.export');
+            Route::get('/learning-evaluasi-rekap/excel', [LearningEvaluationController::class, 'exportSummary'])->name('learning.evaluations.summary');
             Route::post('/learning-pengajuan/{learningRequest}/setujui', [LearningController::class, 'approve'])->name('learning.requests.approve');
             Route::post('/learning-pengajuan/{learningRequest}/tolak', [LearningController::class, 'reject'])->name('learning.requests.reject');
 

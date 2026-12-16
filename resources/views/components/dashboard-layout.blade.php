@@ -48,6 +48,16 @@
             'label' => 'Jadwal Training',
             'icon'  => 'calendar',
         ] : null,
+        $role === 'hrd' ? [
+            'route' => 'admin.learning.evaluations.index',
+            'label' => 'Evaluasi Pelatihan',
+            'icon'  => 'clipboard',
+        ] : null,
+        in_array($role, ['pegawai', 'pejabat']) ? [
+            'route' => 'learning.evaluations.index',
+            'label' => 'Evaluasi Pelatihan',
+            'icon'  => 'clipboard',
+        ] : null,
         in_array($role, ['pegawai', 'pejabat', 'hrd'])
             && \App\Models\User::where('supervisor_id', auth()->id())->exists() ? [
             'route' => 'learning.subordinates',
@@ -107,7 +117,7 @@
     ])->filter()->values()->map(function ($item) use ($dashboardRoute) {
         $item['group'] = match (true) {
             $item['route'] === $dashboardRoute => null,
-            in_array($item['route'], ['learning.index', 'learning.schedule', 'learning.requests', 'learning.subordinates', 'admin.learning.dashboard', 'admin.learning.index', 'admin.learning.requests']) => 'Training',
+            in_array($item['route'], ['learning.index', 'learning.schedule', 'learning.requests', 'learning.subordinates', 'learning.evaluations.index', 'admin.learning.evaluations.index', 'admin.learning.dashboard', 'admin.learning.index', 'admin.learning.requests']) => 'Training',
             in_array($item['route'], ['official.my-evaluations', 'admin.progress']) => 'Development',
             default => 'Administrasi',
         };
