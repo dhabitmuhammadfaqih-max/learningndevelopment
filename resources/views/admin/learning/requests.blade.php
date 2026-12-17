@@ -1,1 +1,62 @@
-<x-dashboard-layout title="Pengajuan Training"><div class="max-w-5xl mx-auto"><h2 class="mb-6 text-2xl font-extrabold text-slate-800">Pengajuan Training</h2>@if($errors->any())<div class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Alasan penolakan wajib diisi (minimal 3 karakter).</div>@endif @if(session('error'))<div class="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">{{ session('error') }}</div>@endif<div class="space-y-4">@forelse($requests as $row)<div class="rounded-2xl bg-white p-5 shadow-sm"><div class="flex flex-wrap justify-between gap-3"><div><h3 class="font-bold text-slate-800">{{ $row->training_title }}</h3><p class="text-sm text-slate-500">{{ $row->proposer->name ?? '-' }} · {{ $row->candidate_name }} · {{ $row->unit_kerja }}</p><p class="text-sm text-slate-500">{{ $row->proposed_start_date->format('d-m-Y') }} · Rp {{ number_format($row->estimated_price ?? 0, 0, ',', '.') }}</p>@if($row->proposal_note)<p class="mt-3 rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-700"><span class="font-bold text-slate-800">Keterangan pengajuan:</span> {{ $row->proposal_note }}</p>@endif<p class="mt-1 text-xs font-semibold">Status: {{ ucfirst($row->status) }}</p>@if($row->decision_note)<p class="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-700">Alasan keputusan: {{ $row->decision_note }}</p>@endif</div>@if($row->status === 'diajukan')<div class="flex w-full flex-col gap-2 sm:w-auto sm:min-w-64"><form method="POST" action="{{ route('admin.learning.requests.approve', $row) }}" class="w-full">@csrf<button class="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700">Setujui</button></form><form method="POST" action="{{ route('admin.learning.requests.reject', $row) }}" class="flex w-full flex-col gap-2 sm:flex-row">@csrf<input name="decision_note" required placeholder="Alasan penolakan" class="min-w-0 flex-1 rounded-xl border-slate-200 text-sm"><button class="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700">Tolak</button></form></div>@endif @if($row->status === 'disetujui')<div class="flex w-full sm:w-auto"><div class="flex w-full flex-col gap-2 sm:w-auto">@if($row->training_id)<a href="{{ route('admin.learning.edit', $row->training_id) }}" class="rounded-xl bg-blue-600 px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-blue-700">Buka Form Pelatihan</a>@else<a href="{{ route('admin.learning.create-from-request', $row) }}" class="rounded-xl bg-blue-600 px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-blue-700">Buat Pelatihan</a>@endif</div></div>@endif</div></div>@empty<div class="rounded-2xl bg-white p-8 text-center text-slate-400">Belum ada pengajuan.</div>@endforelse</div></div></x-dashboard-layout>
+<x-dashboard-layout title="Pengajuan Training">
+    <div x-data="{
+            tab: 'all',
+            q: '',
+            openId: null,
+            emptyFor(group) {
+                return ! [...this.$refs.list.querySelectorAll('[data-group]')]
+                    .some(el => (group === 'all' || el.dataset.group === group) && ! el.classList.contains('hidden'));
+            }
+        }" class="mx-auto max-w-5xl space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <p class="text-sm font-semibold text-blue-600">Learning &amp; Development</p>
+                <h1 class="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">Pengajuan Training</h1>
+                <p class="mt-1 text-sm text-slate-500">Tinjau usulan pelatihan external dari pegawai. Pengajuan menunggu keputusan tampil paling atas.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('admin.learning.index') }}" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-600">Kelola Training</a>
+            </div>
+        </div>
+
+        @if ($errors->any())
+            <div class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Alasan penolakan wajib diisi (minimal 3 karakter).</div>
+        @endif
+        @if (session('success'))
+            <div class="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ session('success') }}</div>
+        @endif
+        @if (session('error'))
+            <div class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">{{ session('error') }}</div>
+        @endif
+
+        <div class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <x-learning.request-tabs :tabs="[
+                'all' => ['label' => 'Semua', 'count' => $counts['all']],
+                'menunggu' => ['label' => 'Menunggu', 'count' => $counts['menunggu']],
+                'disetujui' => ['label' => 'Disetujui', 'count' => $counts['disetujui']],
+                'ditolak' => ['label' => 'Ditolak', 'count' => $counts['ditolak']],
+            ]" />
+            <div class="relative shrink-0 sm:w-72">
+                <label for="request-search" class="sr-only">Cari pengajuan</label>
+                <input id="request-search" type="search" x-model="q" placeholder="Cari peserta atau pelatihan..." class="w-full rounded-full border-slate-200 pl-9 text-sm focus:border-blue-500 focus:ring-blue-500">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+            </div>
+        </div>
+
+        <div x-ref="list" class="space-y-3">
+            @foreach ($requests as $row)
+                <x-learning.request-item :row="$row" mode="hrd" />
+            @endforeach
+        </div>
+
+        @foreach (['all' => 'Belum ada usulan pelatihan external.', 'menunggu' => 'Belum ada pengajuan yang menunggu keputusan.', 'disetujui' => 'Belum ada pengajuan yang disetujui.', 'ditolak' => 'Belum ada pengajuan yang ditolak.'] as $key => $message)
+            <div x-show="tab === '{{ $key }}' && emptyFor('{{ $key }}')" x-cloak class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+                <div class="mx-auto grid h-12 w-12 place-items-center rounded-full bg-blue-50 text-blue-600" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6"><path stroke-linecap="round" stroke-linejoin="round" d="M5 4h10l4 4v12H5V4Z"/><path stroke-linecap="round" d="M9 12h6M9 16h4"/></svg>
+                </div>
+                <p class="mt-3 font-bold text-slate-700">{{ $message }}</p>
+                <p class="mt-1 text-sm text-slate-500">Pengajuan baru dari pegawai akan muncul di sini.</p>
+            </div>
+        @endforeach
+    </div>
+</x-dashboard-layout>

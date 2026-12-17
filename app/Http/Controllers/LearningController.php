@@ -21,20 +21,86 @@ class LearningController extends Controller
     public function index(Request $request)
     {
         $type = $request->string('type')->toString() ?: 'all';
+        $status = $request->string('status')->toString() ?: 'active';
         $search = trim($request->string('q')->toString());
+        $today = now()->startOfDay();
+
+        if (! in_array($status, ['active', 'completed'], true)) {
+            $status = 'active';
+        }
 
         $trainings = LearningTraining::query()
             ->where('is_draft', false)
             ->whereNull('cancelled_at')
             ->visibleTo(Auth::user())
-            ->when(in_array($type, ['internal', 'external'], true), fn ($q) => $q->where('type', $type))
-            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
-                ->where('title', 'like', "%{$search}%")
-                ->orWhere('location', 'like', "%{$search}%")))
-            ->orderBy('start_date')
+            ->with([
+                'creator',
+                'requests' => fn ($query) => $query
+                    ->where('is_registration', true)
+                    ->whereIn('status', [LearningRequest::STATUS_APPROVED, LearningRequest::STATUS_PRESENT])
+                    ->with(['proposer', 'trainingEvaluation']),
+            ])
+            ->when(in_array($type, ['internal', 'external'], true), fn ($query) => $query->where('type', $type))
+            ->when($search !== '', fn ($query) => $query->where('title', 'like', "%{$search}%"))
+            ->when($status === 'completed', fn ($query) => $query
+                ->whereNotNull('start_date')
+                ->whereNull('planned_month')
+                ->whereDate('start_date', '<', $today))
+            ->when($status === 'active', fn ($query) => $query->where(fn ($query) => $query
+                ->whereNull('start_date')
+                ->orWhereNotNull('planned_month')
+                ->orWhereDate('start_date', '>=', $today)))
             ->get();
 
-        return view('learning.index', compact('trainings', 'type', 'search'));
+        $filtering = $search !== '' || $type !== 'all';
+
+        $groups = $this->groupByMonth($trainings, $status, $status === 'active' && ! $filtering);
+
+        return view('learning.index', compact('groups', 'type', 'status', 'search'));
+    }
+
+    private const MONTH_NAMES = [
+        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+    ];
+
+    /** Kelompokkan pelatihan per bulan pelaksanaan (aktif: naik, selesai: turun, tanpa tanggal di akhir). */
+    private function groupByMonth($trainings, string $status, bool $withEmptyCurrentMonth = false)
+    {
+        $currentMonthKey = now()->startOfDay()->format('Y-m');
+        $undatedKey = 'undated';
+
+        $grouped = $trainings
+            ->sortBy(fn ($training) => $training->start_date?->timestamp ?? ($status === 'active' ? PHP_INT_MAX : 0), SORT_NUMERIC, $status === 'completed')
+            ->groupBy(fn ($training) => $training->start_date?->format('Y-m') ?? $undatedKey);
+
+        if ($withEmptyCurrentMonth && ! $grouped->has($currentMonthKey)) {
+            $grouped->put($currentMonthKey, collect());
+        }
+
+        return $grouped
+            ->sortKeysUsing(function ($left, $right) use ($status, $undatedKey) {
+                if ($left === $undatedKey) return 1;
+                if ($right === $undatedKey) return -1;
+                return $status === 'completed' ? strcmp($right, $left) : strcmp($left, $right);
+            })
+            ->map(function ($items, $key) use ($currentMonthKey, $undatedKey) {
+                if ($key === $undatedKey) {
+                    $label = 'Tanggal belum ditentukan';
+                } else {
+                    [$year, $month] = array_map('intval', explode('-', $key));
+                    $label = (self::MONTH_NAMES[$month] ?? '') . ' ' . $year;
+                }
+
+                return [
+                    'key' => $key,
+                    'label' => $label,
+                    'trainings' => $items->sortBy('start_date')->values(),
+                    'is_current' => $key === $currentMonthKey,
+                ];
+            })
+            ->values();
     }
 
     public function schedule(Request $request)
@@ -237,8 +303,19 @@ class LearningController extends Controller
 
     public function requests()
     {
-        $requests = LearningRequest::where('proposer_id', Auth::id())->latest()->get();
-        return view('learning.requests', compact('requests'));
+        $requests = LearningRequest::where('proposer_id', Auth::id())
+            ->with('proposer')
+            ->latest()
+            ->get();
+
+        $counts = [
+            'all' => $requests->count(),
+            'menunggu' => $requests->whereIn('status', ['diajukan', 'menunggu'])->count(),
+            'disetujui' => $requests->whereIn('status', ['disetujui', 'hadir'])->count(),
+            'ditolak' => $requests->whereIn('status', ['ditolak', 'tidak_hadir'])->count(),
+        ];
+
+        return view('learning.requests', compact('requests', 'counts'));
     }
 
     public function storeRequest(Request $request, ?LearningTraining $training = null)
@@ -334,7 +411,7 @@ class LearningController extends Controller
         return view('learning.external-create', ['learningRequest' => null]);
     }
 
-    public function adminIndex()
+    public function adminIndex(Request $request)
     {
         $trainings = LearningTraining::withCount([
             'requests as participants_count' => fn ($query) => $query->where('is_registration', true),
@@ -344,6 +421,12 @@ class LearningController extends Controller
             'requests as approved_participants_count' => fn ($query) => $query
                 ->where('is_registration', true)
                 ->whereIn('status', LearningRequest::STATUSES_OCCUPYING_QUOTA),
+        ])->with([
+            'creator',
+            'requests' => fn ($query) => $query
+                ->where('is_registration', true)
+                ->whereIn('status', [LearningRequest::STATUS_APPROVED, LearningRequest::STATUS_PRESENT])
+                ->with(['proposer', 'trainingEvaluation']),
         ])->latest('start_date')->get();
 
         $active = $trainings->whereNull('cancelled_at');
@@ -356,7 +439,27 @@ class LearningController extends Controller
             'dibatalkan' => $trainings->whereNotNull('cancelled_at')->count(),
         ];
 
-        return view('admin.learning.index', compact('trainings', 'stats'));
+        $type = $request->string('type')->toString() ?: 'all';
+        $status = $request->string('status')->toString() ?: 'active';
+        $search = trim($request->string('q')->toString());
+        if (! in_array($status, ['active', 'completed'], true)) {
+            $status = 'active';
+        }
+        $today = now()->startOfDay();
+
+        $filtered = $trainings
+            ->when(in_array($type, ['internal', 'external'], true), fn ($items) => $items->where('type', $type))
+            ->when($search !== '', fn ($items) => $items->filter(fn ($training) => stripos((string) $training->title, $search) !== false))
+            ->filter(function ($training) use ($status, $today) {
+                $completed = $training->start_date !== null && $training->planned_month === null && $training->start_date->lt($today);
+
+                return $status === 'completed' ? $completed : ! $completed;
+            });
+
+        $filtering = $search !== '' || $type !== 'all';
+        $groups = $this->groupByMonth($filtered, $status, $status === 'active' && ! $filtering);
+
+        return view('admin.learning.index', compact('groups', 'stats', 'type', 'status', 'search'));
     }
 
     public function learningDashboard(Request $request)
@@ -551,11 +654,20 @@ class LearningController extends Controller
 
     public function adminRequests()
     {
-        $requests = LearningRequest::with(['proposer', 'training'])
+        $requests = LearningRequest::with('proposer')
             ->where('is_registration', false)
+            ->orderByRaw("CASE WHEN status = 'diajukan' THEN 0 ELSE 1 END")
             ->latest()
             ->get();
-        return view('admin.learning.requests', compact('requests'));
+
+        $counts = [
+            'all' => $requests->count(),
+            'menunggu' => $requests->whereIn('status', ['diajukan', 'menunggu'])->count(),
+            'disetujui' => $requests->whereIn('status', ['disetujui', 'hadir'])->count(),
+            'ditolak' => $requests->whereIn('status', ['ditolak', 'tidak_hadir'])->count(),
+        ];
+
+        return view('admin.learning.requests', compact('requests', 'counts'));
     }
 
     public function participants(LearningTraining $training)

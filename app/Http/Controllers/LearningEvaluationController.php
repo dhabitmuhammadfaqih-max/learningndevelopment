@@ -24,7 +24,30 @@ class LearningEvaluationController extends Controller
             ->whereIn('status', [LearningRequest::STATUS_APPROVED, LearningRequest::STATUS_PRESENT])
             ->whereNotNull('training_id')
             ->get()
-            ->sortByDesc(fn ($row) => (int) optional($row->training->start_date)->format('Ymd'));
+            ->map(function ($row) {
+                $training = $row->training;
+                $evaluation = $row->trainingEvaluation;
+                $reason = null;
+
+                if (! $training || $training->is_draft || $training->cancelled_at) {
+                    $reason = 'Pelatihan dibatalkan atau datanya tidak tersedia.';
+                } elseif (! $training->hasFixedDate()) {
+                    $reason = 'Tanggal pelaksanaan belum ditetapkan HRD. Form evaluasi dibuka setelah tanggal pelatihan ditetapkan.';
+                } elseif ($training->start_date->isFuture()) {
+                    $reason = 'Form evaluasi dibuka setelah pelatihan dimulai pada ' . $training->start_date->format('d/m/Y') . '.';
+                } elseif ($evaluation && $evaluation->participant_submitted_at && ! $evaluation->isReopened()) {
+                    $reason = 'Form sudah dikirim pada ' . $evaluation->participant_submitted_at->format('d/m/Y H:i') . ' dan terkunci. Hubungi HRD bila perlu perbaikan.';
+                }
+
+                return [
+                    'row' => $row,
+                    'evaluation' => $evaluation,
+                    'canOpen' => $reason === null,
+                    'reason' => $reason,
+                ];
+            })
+            ->sortByDesc(fn ($item) => (int) optional($item['row']->training?->start_date)->format('Ymd'))
+            ->values();
 
         $supervised = LearningEvaluation::with(['participant', 'training'])
             ->where('supervisor_id', $user->id)
