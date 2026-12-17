@@ -71,7 +71,7 @@
 
         <div class="min-w-0 flex-1">
             <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="text-[10px] font-bold uppercase tracking-wide text-slate-400">{{ $row->type === 'external' ? 'External' : 'Internal' }}</span>
                     <h3 class="truncate text-base font-extrabold text-slate-900 sm:text-lg">{{ $row->training_title }}</h3>
                 </div>
