@@ -47,7 +47,7 @@
         <div class="panel kpi">
             <div class="flex items-start justify-between gap-3">
                 <p class="muted text-xs font-bold">Pengajuan Menunggu Keputusan</p>
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-50 text-lg text-amber-600" aria-hidden="true">&#8987;</span>
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4"><circle cx="12" cy="12" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2"/></svg></span>
             </div>
             <p class="kpi-value">{{ number_format($pendingCount) }}</p>
             <p class="muted mt-1 text-xs">Status diajukan atau menunggu</p>
@@ -55,7 +55,7 @@
         <div class="panel kpi">
             <div class="flex items-start justify-between gap-3">
                 <p class="muted text-xs font-bold">Pelatihan Mendatang</p>
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-lg text-blue-600" aria-hidden="true">&#128197;</span>
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4"><rect x="4" y="5" width="16" height="15" rx="2"/><path stroke-linecap="round" d="M8 3v4M16 3v4M4 10h16"/></svg></span>
             </div>
             <p class="kpi-value">{{ number_format($upcomingCount) }}</p>
             <p class="muted mt-1 text-xs">Belum melewati tanggal mulai</p>
@@ -63,7 +63,7 @@
         <div class="panel kpi">
             <div class="flex items-start justify-between gap-3">
                 <p class="muted text-xs font-bold">Total Estimasi Biaya</p>
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-lg text-emerald-600" aria-hidden="true">Rp</span>
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4"><rect x="4" y="6" width="16" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path stroke-linecap="round" d="M7 12h2M15 12h2"/></svg></span>
             </div>
             <p class="kpi-value">Rp {{ number_format($estimatedCost, 0, ',', '.') }}</p>
             <p class="muted mt-1 text-xs">External disetujui</p>

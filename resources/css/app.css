@@ -897,6 +897,8 @@ html.learning-motion .learning-ui [data-reveal].is-visible { opacity: 1; transfo
 .learning-ui .ld .trend-value { flex: 0 0 auto; font-weight: 800; font-variant-numeric: tabular-nums; }
 .learning-ui .ld .trend-track { height: 11px; overflow: hidden; background-color: #fff; background-image: repeating-linear-gradient(135deg, #c9cfd8 0, #c9cfd8 1px, transparent 1px, transparent 6px); }
 .learning-ui .ld .trend-fill { height: 100%; background: var(--atlas-ink); }
+/* HRD cards: remove top accent line. */
+.learning-ui .ld .panel { border-top: 0; }
 @media (max-width: 1024px) { .learning-ui .ld .content-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 768px) { .learning-ui .ld .metric-grid { grid-template-columns: minmax(0, 1fr); } .learning-ui .ld .metric-bar { border-left: 0; border-top: 1px solid var(--atlas-rule); padding-left: 0; padding-top: 16px; } }
 @media (max-width: 640px) { .learning-ui .ld .request-row .optional { display: none; } .learning-ui .ld .chip { max-width: 150px; } }
@@ -1076,4 +1078,120 @@ html.learning-motion .learning-ui [data-reveal].is-visible { opacity: 1; transfo
     margin-top: .65rem;
     font-size: .9rem;
     line-height: 1.55;
+}
+
+/* Learning hero: contained decoration, no layout shift or parallax. */
+.learning-ui .learning-catalog > .orbit-stage {
+    background-color: #0b1220;
+    background-image:
+        linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+        linear-gradient(118deg, transparent 0 42%, rgba(70,120,220,.16) 42% 55%, transparent 55% 100%);
+    background-size: 56px 56px, 56px 56px, 100% 100%;
+}
+.learning-ui .learning-catalog > .orbit-stage::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    width: clamp(12rem, 28vw, 22rem);
+    aspect-ratio: 1;
+    right: clamp(-5rem, 4vw, 2rem);
+    top: 50%;
+    border: 1px solid rgba(147,178,255,.28);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2rem rgba(147,178,255,.045), 0 0 0 4rem rgba(147,178,255,.025);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.learning-ui .learning-catalog > .orbit-stage::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    width: 6rem;
+    height: 6rem;
+    right: 12%;
+    top: 12%;
+    border: 1px solid rgba(147,178,255,.2);
+    border-radius: 50%;
+    pointer-events: none;
+}
+.learning-ui .learning-catalog > .orbit-stage .orbit-stage__copy {
+    z-index: 2;
+}
+.learning-ui .learning-catalog > .orbit-stage .orbit-stage__art,
+.learning-ui .learning-catalog > .orbit-stage .orbit-stage__scrim {
+    z-index: 0;
+}
+.learning-ui .learning-catalog > .orbit-stage .orbit-stage__art {
+    display: none;
+}
+.learning-ui .learning-catalog > .orbit-stage .orbit-stage__scrim {
+    background-color: #0b1220;
+    background-image: linear-gradient(100deg, #0b1220 0%, #0d1726 48%, #101c33 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+    .learning-ui .learning-catalog > .orbit-stage::before {
+        transform: translateY(-50%);
+    }
+}
+
+/* Training hero family: same decoration, opaque surfaces, stable geometry. */
+.learning-ui :where(.schedule-hero, .lu-hero, .detail-hero, .learning-catalog > .orbit-stage, .learning-detail > .orbit-stage, .learning-requests > .orbit-stage) {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background-color: #0b1220;
+    background-image:
+        linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+        linear-gradient(118deg, transparent 0 42%, rgba(70,120,220,.14) 42% 55%, transparent 55% 100%);
+    background-size: 56px 56px, 56px 56px, 100% 100%;
+}
+.learning-ui :where(.schedule-hero, .lu-hero, .detail-hero, .learning-catalog > .orbit-stage, .learning-detail > .orbit-stage, .learning-requests > .orbit-stage)::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    width: clamp(12rem, 28vw, 22rem);
+    aspect-ratio: 1;
+    right: clamp(-5rem, 4vw, 2rem);
+    top: 50%;
+    border: 1px solid rgba(147,178,255,.26);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2rem rgba(147,178,255,.04), 0 0 0 4rem rgba(147,178,255,.022);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.learning-ui :where(.schedule-hero, .lu-hero, .detail-hero, .learning-catalog > .orbit-stage, .learning-detail > .orbit-stage, .learning-requests > .orbit-stage)::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    width: 6rem;
+    height: 6rem;
+    right: 12%;
+    top: 12%;
+    border: 1px solid rgba(147,178,255,.18);
+    border-radius: 50%;
+    pointer-events: none;
+}
+.learning-ui :where(.schedule-hero, .lu-hero, .detail-hero, .learning-catalog > .orbit-stage, .learning-detail > .orbit-stage, .learning-requests > .orbit-stage) :where(.orbit-stage__copy, .detail-hero-content) {
+    position: relative;
+    z-index: 2;
+}
+.learning-ui :where(.schedule-hero, .lu-hero, .detail-hero, .learning-catalog > .orbit-stage, .learning-detail > .orbit-stage, .learning-requests > .orbit-stage) .orbit-stage__art {
+    display: none;
+}
+.learning-ui :where(.schedule-hero, .lu-hero, .detail-hero, .learning-catalog > .orbit-stage, .learning-detail > .orbit-stage, .learning-requests > .orbit-stage) .orbit-stage__scrim {
+    z-index: 0;
+    background: linear-gradient(100deg, #0b1220 0%, #0d1726 48%, #101c33 100%);
+}
+@media (max-width: 640px) {
+    .learning-ui :where(.schedule-hero, .lu-hero, .detail-hero, .learning-catalog > .orbit-stage, .learning-detail > .orbit-stage, .learning-requests > .orbit-stage)::before {
+        width: 14rem;
+        right: -5rem;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .learning-ui :where(.schedule-hero, .lu-hero, .detail-hero, .learning-catalog > .orbit-stage, .learning-detail > .orbit-stage, .learning-requests > .orbit-stage)::before {
+        transform: translateY(-50%);
+    }
 }
