@@ -1,4 +1,5 @@
 <x-dashboard-layout title="Evaluasi Pelatihan Bawahan">
+    <div class="learning-ui">
     <div class="mx-auto max-w-5xl space-y-5">
         <a href="{{ route('learning.evaluations.index') }}" class="text-sm font-semibold text-blue-600">← Kembali</a>
         <section class="rounded-3xl bg-white p-6 shadow-sm">
@@ -34,4 +35,5 @@
             @if ($canEdit)<button class="rounded-full bg-blue-600 px-6 py-3 text-sm font-bold text-white" onclick="return confirm('Simpan evaluasi atasan?')">Simpan evaluasi atasan</button>@else<div class="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">Bagian atasan sudah selesai.</div>@endif
         </form>
     </div>
+</div>
 </x-dashboard-layout>

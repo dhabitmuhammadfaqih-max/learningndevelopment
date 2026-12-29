@@ -1,4 +1,5 @@
 <x-dashboard-layout title="Pengajuan Training">
+    <div class="learning-ui">
     <div x-data="{
             tab: 'all',
             q: '',
@@ -8,16 +9,16 @@
                     .some(el => (group === 'all' || el.dataset.group === group) && ! el.classList.contains('hidden'));
             }
         }" class="mx-auto max-w-5xl space-y-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
+        <section class="lu-masthead">
             <div>
-                <p class="text-sm font-semibold text-blue-600">Learning &amp; Development</p>
-                <h1 class="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">Pengajuan Training</h1>
-                <p class="mt-1 text-sm text-slate-500">Tinjau usulan pelatihan external dari pegawai. Pengajuan menunggu keputusan tampil paling atas.</p>
+                <p class="lu-kicker">Learning / HRD review</p>
+                <h1 class="mt-2">Pengajuan menunggu keputusan.</h1>
+                <p class="mt-2 text-sm">Tinjau usulan pelatihan external dari pegawai. Item terbaru tampil paling atas.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('admin.learning.index') }}" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-600">Kelola Training</a>
+                <a href="{{ route('admin.learning.index') }}" class="lu-action lu-action-ghost">Kelola training</a>
             </div>
-        </div>
+        </section>
 
         @if ($errors->any())
             <div class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Alasan penolakan wajib diisi (minimal 3 karakter).</div>
@@ -59,4 +60,5 @@
             </div>
         @endforeach
     </div>
+</div>
 </x-dashboard-layout>

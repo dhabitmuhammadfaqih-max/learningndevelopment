@@ -1,4 +1,5 @@
 <x-dashboard-layout title="Post Test Training">
+    <div class="learning-ui">
     <div class="mx-auto max-w-5xl space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -36,4 +37,5 @@
             <div class="mt-4 space-y-2">@forelse($attempts as $attempt)<div class="flex justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm"><span>{{ $attempt->user->name ?? '-' }}</span><strong>{{ $attempt->score }}/100</strong></div>@empty<p class="text-sm text-slate-400">Belum ada hasil post test.</p>@endforelse</div>
         </section>
     </div>
+</div>
 </x-dashboard-layout>

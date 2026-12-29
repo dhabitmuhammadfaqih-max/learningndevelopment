@@ -1,4 +1,5 @@
 <x-dashboard-layout title="Pengajuan Training Saya">
+    <div class="learning-ui">
     <div x-data="{
             tab: 'all',
             q: '',
@@ -7,17 +8,29 @@
                 return ! [...this.$refs.list.querySelectorAll('[data-group]')]
                     .some(el => (group === 'all' || el.dataset.group === group) && ! el.classList.contains('hidden'));
             }
-        }" class="mx-auto max-w-5xl space-y-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <p class="text-sm font-semibold text-blue-600">Learning &amp; Development</p>
-                <h1 class="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">Pengajuan Saya</h1>
-                <p class="mt-1 text-sm text-slate-500">Pantau status pendaftaran dan usulan pelatihan yang kamu ajukan.</p>
+        }" class="learning-requests mx-auto max-w-5xl space-y-6">
+        @php $heroTraining = $requests->first()?->training; @endphp
+        <section class="lu-hero orbit-stage" data-reveal>
+            @if ($heroTraining)
+                <div class="orbit-stage__art" data-parallax aria-hidden="true"><x-learning.training-cover :training="$heroTraining" variant="hero" /></div>
+            @endif
+            <div class="orbit-stage__scrim"></div>
+            <div class="orbit-stage__copy">
+                <p class="lu-kicker orbit-eyebrow">Learning / Pengajuan</p>
+                <h1>Status usulan, satu tempat.</h1>
+                <p class="mt-4 max-w-xl text-base leading-7">Pantau pendaftaran pelatihan dan usulan external yang kamu kirim.</p>
+                <div class="orbit-stage__actions">
+                    <a href="{{ route('learning.index') }}" class="orbit-btn orbit-btn-ghost">Lihat pelatihan</a>
+                    <a href="{{ route('learning.external.create') }}" class="orbit-btn orbit-btn-primary">Usulkan external</a>
+                </div>
             </div>
-            <div class="flex flex-wrap gap-2">
-                <a href="{{ route('learning.index') }}" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-600">Lihat pelatihan</a>
-                <a href="{{ route('learning.external.create') }}" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Usulkan External</a>
-            </div>
+        </section>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <x-learning.stat-tile label="Semua pengajuan" :value="$counts['all']" tone="cobalt"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h16"/></svg></x-learning.stat-tile>
+            <x-learning.stat-tile label="Menunggu" :value="$counts['menunggu']" tone="amber"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></x-learning.stat-tile>
+            <x-learning.stat-tile label="Disetujui" :value="$counts['disetujui']" tone="teal"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 13 4 4L19 7"/></svg></x-learning.stat-tile>
+            <x-learning.stat-tile label="Ditolak" :value="$counts['ditolak']" tone="ink"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6 6 18"/></svg></x-learning.stat-tile>
         </div>
 
         @if (session('success'))
@@ -27,7 +40,7 @@
             <div class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
         @endif
 
-        <div class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div class="lu-controls">
             <x-learning.request-tabs :tabs="[
                 'all' => ['label' => 'Semua', 'count' => $counts['all']],
                 'menunggu' => ['label' => 'Menunggu', 'count' => $counts['menunggu']],
@@ -57,4 +70,5 @@
             </div>
         @endforeach
     </div>
+</div>
 </x-dashboard-layout>

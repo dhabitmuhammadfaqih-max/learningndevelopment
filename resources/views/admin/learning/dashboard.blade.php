@@ -2,66 +2,27 @@
 <?php
     $learningRequestClass = \App\Models\LearningRequest::class;
 ?>
-<style>
-    .ld { color:#172033; }
-    .ld *, .ld *::before, .ld *::after { box-sizing:border-box; }
-    .ld .panel { background:#fff; border:1px solid #edf0f3; border-radius:24px; box-shadow:0 12px 32px -28px #172033; padding:clamp(16px,3vw,28px); overflow:hidden; }
-    .ld .muted { color:#8b95a7; }
-    .ld .kpi { min-width:0; display:flex; flex-direction:column; }
-    .ld .kpi-value { font-size:clamp(22px,3vw,30px); font-weight:900; line-height:1.1; margin-top:14px; overflow-wrap:anywhere; }
-    .ld .metric-grid { display:grid; grid-template-columns:minmax(0,.75fr) minmax(0,1.6fr); gap:clamp(12px,2vw,20px); align-items:center; }
-    .ld .metric-number { font-size:clamp(44px,8vw,64px); font-weight:900; line-height:1; letter-spacing:-.03em; }
-    .ld .metric-head { display:flex; flex-direction:column; align-items:center; text-align:center; }
-    .ld .metric-bar { min-width:0; border-left:1px solid #e6eaf0; padding-left:clamp(14px,2vw,24px); }
-    .ld .bar-row { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:space-between; font-size:13px; margin-bottom:10px; }
-    .ld .bar-track { position:relative; height:20px; border-radius:999px; background:#f1f5f9; }
-    .ld .bar-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#ef4444 0%,#f97316 35%,#facc15 68%,#22c55e 100%); box-shadow:0 12px 22px -14px #f97316; }
-    .ld .bar-target { position:absolute; right:0; top:-4px; width:2px; height:28px; background:#0f172a; border-radius:2px; }
-    .ld .content-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr); gap:20px; align-items:start; }
-    .ld .list-head { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:flex-start; }
-    .ld .request-row { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:13px 0; border-bottom:1px solid #f1f3f5; }
-    .ld .request-row:last-child { border-bottom:0; }
-    .ld .avatar { flex:0 0 40px; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; background:#ede9fe; color:#6d28d9; font-weight:800; }
-    .ld .request-main { flex:1 1 140px; min-width:0; }
-    .ld .request-main p { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .ld .chip { display:inline-block; max-width:190px; padding:5px 9px; border-radius:999px; background:#f5f6f8; color:#697386; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .ld .status { padding:5px 9px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; }
-    .ld .status-approved { background:#dcfce7; color:#15803d; }
-    .ld .status-rejected { background:#fee2e2; color:#b91c1c; }
-    .ld .status-pending { background:#fef3c7; color:#92400e; }
-    .ld .row-action { margin-left:auto; flex:0 0 auto; color:#94a3b8; text-decoration:none; }
-    .ld .row-action:hover { color:#0f172a; }
-    .ld .trend-list { display:grid; gap:22px; margin-top:24px; }
-    .ld .trend-row { min-width:0; }
-    .ld .trend-label { display:flex; justify-content:space-between; gap:16px; margin-bottom:8px; color:#172033; font-size:13px; font-weight:600; }
-    .ld .trend-value { flex:0 0 auto; font-weight:800; }
-    .ld .trend-track { height:11px; overflow:hidden; background-color:#fff; background-image:repeating-linear-gradient(135deg, #cbd0da 0, #cbd0da 1px, transparent 1px, transparent 6px); }
-    .ld .trend-fill { height:100%; background:#4b3bf5; }
-    @media (max-width:1024px) { .ld .content-grid { grid-template-columns:minmax(0,1fr); } }
-    @media (max-width:768px) { .ld .metric-grid { grid-template-columns:minmax(0,1fr); } .ld .metric-bar { border-left:0; border-top:1px solid #e6eaf0; padding-left:0; padding-top:16px; } }
-    @media (max-width:640px) {
-        .ld .panel { border-radius:18px; }
-        .ld .request-row .optional { display:none; }
-        .ld .chip { max-width:150px; }
-    }
-</style>
-
+<div class="learning-ui">
 <div class="ld space-y-6" x-data="{ search:'', type:'internal' }">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-        <div><h1 class="text-2xl font-black tracking-tight">Dashboard Training</h1><p class="muted text-sm mt-1">Ringkasan training dan pengajuan tahun {{ $activeYear }}</p></div>
+    <section class="lu-masthead">
+        <div>
+            <p class="lu-kicker">Learning / HRD console</p>
+            <h1 class="mt-2">Dashboard training.</h1>
+            <p class="mt-2 text-sm">Ringkasan training dan pengajuan tahun {{ $activeYear }}</p>
+        </div>
         <div class="flex flex-wrap items-center gap-3">
             <form method="GET" class="flex items-center gap-2">
                 <input type="hidden" name="bagian" value="{{ request('bagian') }}">
                 <label class="sr-only" for="tahun-learning">Tahun</label>
-                <select id="tahun-learning" name="tahun" onchange="this.form.submit()" class="rounded-full border-slate-200 text-sm focus:border-slate-500 focus:ring-slate-500">
+                <select id="tahun-learning" name="tahun" onchange="this.form.submit()" class="border-slate-300 text-sm focus:border-slate-500 focus:ring-slate-500">
                     <?php foreach ($availableYears as $year): ?>
                         <option value="{{ $year }}" <?php if ($year == $activeYear) echo 'selected'; ?>>{{ $year }}</option>
                     <?php endforeach; ?>
                 </select>
             </form>
-            <a href="{{ route('admin.learning.create') }}" class="rounded-full bg-slate-950 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800">Buat Pelatihan</a>
+            <a href="{{ route('admin.learning.create') }}" class="lu-action lu-action-solid">Buat pelatihan</a>
         </div>
-    </div>
+    </section>
 
     <section class="panel">
         <div class="metric-grid">

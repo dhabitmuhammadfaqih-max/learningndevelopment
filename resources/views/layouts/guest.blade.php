@@ -8,7 +8,7 @@
         <title>{{ config('app.name', 'Learning & Development') }}</title>
 
         <!-- Favicon -->
-        <link rel="icon" type="image/png" href="{{ asset('images/logo-dagsap.png') }}">
+        <link rel="icon" type="image/png" href="{{ asset('images/dagsapLogo.png') }}">
         <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
 
         <!-- PWA / Add to Home Screen (wajib untuk FCM web push di Safari iOS) -->

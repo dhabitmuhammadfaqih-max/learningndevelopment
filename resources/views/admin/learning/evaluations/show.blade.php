@@ -1,4 +1,5 @@
 <x-dashboard-layout title="Detail Evaluasi Pelatihan">
+    <div class="learning-ui">
     <div class="mx-auto max-w-4xl space-y-5">
         <a href="{{ route('admin.learning.evaluations.index') }}" class="text-sm font-semibold text-blue-600">← Kembali</a>
         @if (session('success'))<div class="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ session('success') }}</div>@endif
@@ -59,4 +60,5 @@
             </form>
         </div>
     </div>
+</div>
 </x-dashboard-layout>

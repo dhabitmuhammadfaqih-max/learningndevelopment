@@ -1,4 +1,5 @@
 <x-dashboard-layout title="Import Jadwal Training">
+    <div class="learning-ui">
     <div class="max-w-5xl mx-auto space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -97,4 +98,5 @@
             </div>
         @endif
     </div>
+</div>
 </x-dashboard-layout>

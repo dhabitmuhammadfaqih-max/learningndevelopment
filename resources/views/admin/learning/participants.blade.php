@@ -1,29 +1,34 @@
 <x-dashboard-layout title="Peserta Training">
-    <div class="mx-auto max-w-6xl">
-        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="learning-ui">
+    <div class="mx-auto max-w-6xl space-y-6">
+        <section class="lu-masthead">
             <div>
-                <a href="{{ route('admin.learning.index') }}" class="text-sm text-blue-600">← Kelola Training</a>
-                <h2 class="mt-2 text-2xl font-extrabold text-slate-800">Peserta: {{ $training->title }}</h2>
-                <p class="mt-1 text-sm text-slate-500">Trainer: {{ $training->trainer ?: 'Belum ditentukan' }} · Kelola pendaftar, peserta yang disetujui, dan kehadiran.</p>
-                <div class="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-                    <span class="rounded-full bg-slate-100 px-3 py-2 text-slate-600">Disetujui: {{ $training->approvedParticipantCount() }}{{ $training->quota ? ' / '.$training->quota : '' }}</span>
-                    <span class="rounded-full bg-emerald-50 px-3 py-2 text-emerald-700">Hadir: {{ $requests->where('status', \App\Models\LearningRequest::STATUS_PRESENT)->count() }}</span>
-                    <span class="rounded-full bg-red-50 px-3 py-2 text-red-700">Tidak hadir: {{ $requests->where('status', \App\Models\LearningRequest::STATUS_ABSENT)->count() }}</span>
-                    @if ($training->quota)<span class="rounded-full bg-amber-50 px-3 py-2 text-amber-700">Sisa kuota: {{ $training->remainingQuota() }}</span>@endif
-                    <a href="{{ route('admin.learning.training.post-test', $training) }}" class="rounded-full bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Post Test</a>
-                    <a href="{{ route('admin.learning.training.participants.export', $training) }}" class="rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">Export CSV</a>
-                </div>
+                <a href="{{ route('admin.learning.index') }}" class="lu-kicker">← Kelola training</a>
+                <h1 class="mt-2">Peserta: {{ $training->title }}</h1>
+                <p class="mt-2 text-sm">Trainer: {{ $training->trainer ?: 'Belum ditentukan' }} · Kelola pendaftar, persetujuan, dan kehadiran.</p>
             </div>
-        </div>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('admin.learning.training.post-test', $training) }}" class="lu-action lu-action-solid">Post test</a>
+                <a href="{{ route('admin.learning.training.participants.export', $training) }}" class="lu-action lu-action-ghost">Export CSV</a>
+            </div>
+        </section>
+        <dl class="lu-strip" aria-label="Ringkasan peserta">
+            <div><dt>Disetujui</dt><dd>{{ $training->approvedParticipantCount() }}{{ $training->quota ? ' / '.$training->quota : '' }}</dd></div>
+            <div><dt>Hadir</dt><dd>{{ $requests->where('status', \App\Models\LearningRequest::STATUS_PRESENT)->count() }}</dd></div>
+            <div><dt>Tidak hadir</dt><dd>{{ $requests->where('status', \App\Models\LearningRequest::STATUS_ABSENT)->count() }}</dd></div>
+            @if ($training->quota)
+                <div><dt>Sisa kuota</dt><dd>{{ $training->remainingQuota() }}</dd></div>
+            @endif
+        </dl>
 
         @if (session('success'))<div class="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ session('success') }}</div>@endif
         @if (session('error'))<div class="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">{{ session('error') }}</div>@endif
         @if ($errors->any())<div class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Alasan penolakan wajib diisi minimal 3 karakter.</div>@endif
 
-        <div class="overflow-hidden rounded-2xl bg-white shadow-sm">
+        <div class="lu-table">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[900px] text-left text-sm">
-                    <thead class="bg-slate-50 text-slate-500"><tr><th class="p-4">Peserta</th><th class="p-4">NIK</th><th class="p-4">Bagian</th><th class="p-4">Status</th><th class="p-4">Kehadiran</th><th class="p-4">Aksi</th></tr></thead>
+                    <thead><tr><th class="p-4">Peserta</th><th class="p-4">NIK</th><th class="p-4">Bagian</th><th class="p-4">Status</th><th class="p-4">Kehadiran</th><th class="p-4">Aksi</th></tr></thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse ($requests as $row)
                             <tr>
@@ -62,4 +67,5 @@
             </div>
         </div>
     </div>
+</div>
 </x-dashboard-layout>

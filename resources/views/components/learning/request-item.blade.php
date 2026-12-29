@@ -54,17 +54,15 @@
 
 <article data-group="{{ $group }}" data-search="{{ $search }}"
          :class="{ 'hidden': ! (tab === 'all' || tab === $el.dataset.group) || (q !== '' && ! $el.dataset.search.includes(q.toLowerCase())) }"
-         class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-blue-200 sm:p-5 {{ $dimmed ? 'opacity-70' : '' }}">
+         class="lu-request {{ $dimmed ? 'opacity-70' : '' }}" data-reveal>
     <div class="flex gap-4">
         <div class="flex w-14 shrink-0 flex-col items-center gap-2">
-            @if ($row->type === 'external')
-                <span class="grid h-12 w-12 place-items-center rounded-2xl bg-sky-50 text-sky-600" aria-hidden="true">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3 4 7l8 4 8-4-8-4Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 12l8 4 8-4M4 17l8 4 8-4"/></svg>
-                </span>
+            @if ($row->training)
+                <x-learning.training-cover :training="$row->training" variant="thumb" />
+            @elseif ($row->type === 'external')
+                <span class="grid h-12 w-12 place-items-center border border-slate-300 text-[#0f1727]" aria-hidden="true"><svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
             @else
-                <span class="grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-blue-600" aria-hidden="true">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path stroke-linecap="round" d="M4 5.5V19M8 7h8M8 11h8"/></svg>
-                </span>
+                <span class="grid h-12 w-12 place-items-center border border-slate-300 text-[#0f1727]" aria-hidden="true"><svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
             @endif
             <span class="max-w-full truncate rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset {{ $badgeClass }}" title="{{ $badge }}">{{ $badge }}</span>
         </div>
@@ -76,12 +74,12 @@
                     <h3 class="truncate text-base font-extrabold text-slate-900 sm:text-lg">{{ $row->training_title }}</h3>
                 </div>
                 @if ($showMenu)
-                    <div x-data="{ menu: false }" class="relative shrink-0">
-                        <button type="button" @click="menu = !menu" @click.outside="menu = false" :aria-expanded="menu" aria-label="Aksi lainnya"
-                                class="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-50 hover:text-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <div class="relative shrink-0">
+                        <button id="request-actions-{{ $row->id }}" data-dropdown-toggle="request-menu-{{ $row->id }}" data-dropdown-placement="bottom-end" type="button" aria-label="Aksi lainnya"
+                                class="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-50 hover:text-blue-600 focus:outline-none focus-visible:ring-2 focus:ring-blue-500">
                             <span aria-hidden="true" class="text-xl leading-none">⋮</span>
                         </button>
-                        <div x-show="menu" x-cloak x-transition class="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-slate-100 bg-white p-1.5 shadow-xl">
+                        <div id="request-menu-{{ $row->id }}" class="z-20 hidden w-56 rounded-xl border border-slate-100 bg-white p-1.5 shadow-xl">
                             @if ($canCancel)
                                 <form method="POST" action="{{ route('learning.requests.cancel', $row) }}" onsubmit="return confirm('Batalkan pendaftaran ini?')">
                                     @csrf

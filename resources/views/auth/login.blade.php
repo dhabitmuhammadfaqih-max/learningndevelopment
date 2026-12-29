@@ -10,7 +10,7 @@
          yang dibuka user), supaya Safari iOS bisa detect manifest saat
          "Add to Home Screen" dan hasilnya jadi standalone app beneran,
          bukan bookmark biasa. Disamakan dengan dashboard-layout.blade.php. -->
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-dagsap.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/dagsapLogo.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
     <link rel="manifest" href="{{ asset('manifest.json') }}">
     <meta name="theme-color" content="#1d4ed8">
@@ -60,7 +60,7 @@
 
                 <div class="flex items-center gap-3">
                     <div class="bg-white rounded-full p-2 shadow-lg shadow-black/20">
-                        <img src="{{ asset('images/logo-dagsap.png') }}" alt="Logo Dagsap"
+                        <img src="{{ asset('images/dagsapLogo.png') }}" alt="Logo Dagsap"
                              class="w-9 h-9 object-contain">
                     </div>
                     <div class="leading-tight">
@@ -115,7 +115,7 @@
                 {{-- Header logo untuk mobile / tablet --}}
                 <div class="flex lg:hidden flex-col items-center text-center mb-10">
                     <div class="bg-white rounded-full p-2.5 shadow-md shadow-black/10 ring-1 ring-black/5 mb-4">
-                        <img src="{{ asset('images/logo-dagsap.png') }}" alt="Logo Dagsap" class="w-12 h-12 object-contain">
+                        <img src="{{ asset('images/dagsapLogo.png') }}" alt="Logo Dagsap" class="w-12 h-12 object-contain">
                     </div>
                     <p class="text-[11px] tracking-[0.2em] text-blue-600 font-bold">PT DAGSAP ENDURA EATORE</p>
                 </div>

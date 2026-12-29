@@ -1,4 +1,5 @@
 <x-dashboard-layout title="Evaluasi Pelatihan">
+    <div class="learning-ui">
     <div class="mx-auto max-w-6xl space-y-5">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -57,4 +58,5 @@
             </table>
         </section>
     </div>
+</div>
 </x-dashboard-layout>

@@ -18,6 +18,8 @@
         "vite": "^8.0.0"
     },
     "dependencies": {
-        "firebase": "^12.18.0"
+        "firebase": "^12.18.0",
+        "flowbite": "^5.0.0",
+        "gsap": "^3.15.1"
     }
 }

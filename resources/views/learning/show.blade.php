@@ -1,53 +1,57 @@
 <x-dashboard-layout title="Detail Training">
-    <div class="mx-auto max-w-5xl space-y-5">
-        <a href="{{ route('learning.index') }}" class="text-sm font-semibold text-blue-600 hover:text-blue-700">← Kembali ke Training</a>
-        @if ($training->postTestQuestions->isNotEmpty())
-            @if ($canTakePostTest)
-                <a href="{{ route('learning.post-test', $training) }}" class="mt-3 inline-flex rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white">Evaluasi Trainer &amp; Post Test</a>
-            @elseif ($canAccessContent)
-                <p class="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">Evaluasi trainer &amp; post test dibuka setelah training selesai dan kehadiranmu dicatat HRD.</p>
-            @endif
-        @endif
+    <div class="learning-ui">
+    <div class="learning-detail mx-auto max-w-6xl space-y-6">
+        <a href="{{ route('learning.index') }}" class="detail-back">← Kembali ke katalog training</a>
 
         @if (session('error'))
             <div class="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
         @endif
 
-        <section class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-            <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-                <div class="max-w-2xl">
-                    <span class="rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-indigo-600">{{ $training->type }}</span>
-                    <div class="mt-5 flex gap-3">
-                        <span class="w-1 shrink-0 rounded-full bg-blue-600" aria-hidden="true"></span>
-                        <div>
-                            <h2 class="text-3xl font-extrabold leading-tight text-slate-900">{{ $training->title }}</h2>
-                            <p class="mt-4 whitespace-pre-line text-sm leading-6 text-slate-500">{{ $training->description ?: 'Deskripsi pelatihan belum tersedia.' }}</p>
-                            @if($training->participants_text)
-                                <div class="mt-4 rounded-xl bg-slate-50 p-4"><p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Peserta training</p><p class="mt-2 whitespace-pre-line text-sm text-slate-600">{{ $training->participants_text }}</p></div>
-                            @endif
-                            @if($training->training_material)
-                                <div class="mt-3 rounded-xl bg-slate-50 p-4"><p class="text-xs font-semibold uppercase tracking-wide text-slate-400">OJT / Materi training</p><p class="mt-2 whitespace-pre-line text-sm text-slate-600">{{ $training->training_material }}</p></div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-                <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-blue-600 text-white" aria-hidden="true">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/></svg>
-                </span>
+        <section class="detail-hero orbit-stage" data-reveal>
+            <div class="orbit-stage__art" data-parallax aria-hidden="true">
+                <x-learning.training-cover :training="$training" variant="hero" />
             </div>
-
-            <div class="mt-8 grid gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2 lg:grid-cols-5">
-                <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs text-slate-400">Trainer</p><p class="mt-1 font-bold text-slate-800">{{ $training->trainer ?: 'Belum ditentukan' }}</p></div>
-                <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs text-slate-400">Tanggal</p><p class="mt-1 font-bold text-slate-800">{{ $training->dateLabel() }}{{ $training->hasFixedDate() && $training->end_date ? ' – '.$training->end_date->translatedFormat('d M Y') : '' }}</p></div>
-                <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs text-slate-400">Jam</p><p class="mt-1 font-bold text-slate-800">{{ $training->start_time?->format('H:i') ?: 'Belum ditentukan' }}{{ $training->end_time ? ' – '.$training->end_time->format('H:i') : '' }}</p></div>
-                <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs text-slate-400">Lokasi</p><p class="mt-1 font-bold text-slate-800">{{ $training->location ?: 'Lokasi menyusul' }}</p></div>
-                <div class="rounded-2xl bg-slate-50 p-4"><p class="text-xs text-slate-400">Peserta</p><p class="mt-1 font-bold text-slate-800">{{ $training->requests->count() }} orang{{ $training->quota ? ' / '.$training->quota : '' }}</p>@if($training->quota)<p class="mt-1 text-xs text-slate-400">Sisa kuota: {{ $training->remainingQuota() }}</p>@endif</div>
+            <div class="orbit-stage__scrim"></div>
+            <div class="detail-hero-content">
+            <p class="detail-kicker orbit-eyebrow">Learning / {{ $training->type }}</p>
+            <h1 class="mt-3 text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">{{ $training->title }}</h1>
+            <p class="mt-5 max-w-3xl whitespace-pre-line text-base leading-7">{{ $training->description ?: 'Deskripsi pelatihan belum tersedia.' }}</p>
+            <div class="detail-hero-meta">
+                <span>{{ $training->dateLabel() }}</span>
+                @if ($training->start_time)
+                    <span>{{ $training->start_time->format('H:i') }}{{ $training->end_time ? ' – '.$training->end_time->format('H:i') : '' }}</span>
+                @endif
+                <span>{{ $training->location ?: 'Lokasi menyusul' }}</span>
+                <span>{{ $training->trainer ?: 'Trainer belum ditentukan' }}</span>
+            </div>
+            @if ($training->postTestQuestions->isNotEmpty())
+                @if ($canTakePostTest)
+                    <a href="{{ route('learning.post-test', $training) }}" class="detail-hero-action">Evaluasi trainer &amp; post-test <span aria-hidden="true">→</span></a>
+                @elseif ($canAccessContent)
+                    <p class="mt-4 text-sm text-blue-100">Evaluasi trainer dan post-test dibuka setelah training selesai dan kehadiranmu dicatat HRD.</p>
+                @endif
+            @endif
             </div>
         </section>
 
-        <section class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+        <div class="detail-grid">
+        <div class="detail-main space-y-5">
+        @if($training->participants_text)
+            <section class="detail-panel">
+                <h2 class="detail-section-title">Peserta training</h2>
+                <p class="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{{ $training->participants_text }}</p>
+            </section>
+        @endif
+        @if($training->training_material)
+            <section class="detail-panel">
+                <h2 class="detail-section-title">OJT / Materi training</h2>
+                <p class="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{{ $training->training_material }}</p>
+            </section>
+        @endif
+
+        <section class="detail-panel">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div><h3 class="text-xl font-extrabold text-slate-800">Peserta yang mengikuti</h3><p class="mt-1 text-sm text-slate-500">Daftar peserta yang sudah disetujui HRD.</p></div>
+                <div><h2 class="detail-section-title">Peserta yang mengikuti</h2><p class="mt-1 text-sm text-slate-500">Daftar peserta yang sudah disetujui HRD.</p></div>
                 @if ($training->requests->isNotEmpty())
                     <div class="flex -space-x-2" aria-label="Avatar peserta">
                         @foreach ($training->requests->take(5) as $participant)
@@ -95,37 +99,53 @@
                 @endif
             </section>
         @endif
+        </div>
+
+        <aside class="detail-rail space-y-5">
+            <section class="detail-panel">
+                <h2 class="detail-section-title">Ringkasan</h2>
+                <dl class="detail-facts">
+                    <div><dt>Trainer</dt><dd>{{ $training->trainer ?: 'Belum ditentukan' }}</dd></div>
+                    <div><dt>Tanggal</dt><dd>{{ $training->dateLabel() }}{{ $training->hasFixedDate() && $training->end_date ? ' – '.$training->end_date->translatedFormat('d M Y') : '' }}</dd></div>
+                    <div><dt>Jam</dt><dd>{{ $training->start_time?->format('H:i') ?: 'Belum ditentukan' }}{{ $training->end_time ? ' – '.$training->end_time->format('H:i') : '' }}</dd></div>
+                    <div><dt>Lokasi</dt><dd>{{ $training->location ?: 'Lokasi menyusul' }}</dd></div>
+                    <div><dt>Peserta</dt><dd>{{ $training->requests->count() }} orang{{ $training->quota ? ' / '.$training->quota : '' }}</dd></div>
+                    @if($training->quota)
+                        <div><dt>Sisa kuota</dt><dd>{{ $training->remainingQuota() }}</dd></div>
+                    @endif
+                </dl>
+            </section>
 
         @if ($myRequest)
-            <section class="rounded-3xl border border-amber-100 bg-amber-50 p-6 shadow-sm sm:p-8">
-                <h3 class="text-xl font-extrabold text-amber-900">Pendaftaran sudah dikirim</h3>
-                <p class="mt-2 text-sm text-amber-800">Kamu sudah mengajukan pelatihan ini. Status saat ini: <strong>{{ $myRequest->statusLabel() }}</strong>.</p>
+            <section class="detail-panel detail-status-pending">
+                <h2 class="detail-section-title">Pendaftaran sudah dikirim</h2>
+                <p class="mt-2 text-sm text-slate-700">Kamu sudah mengajukan pelatihan ini. Status saat ini: <strong>{{ $myRequest->statusLabel() }}</strong>.</p>
             </section>
         @else
-            <form method="POST" action="{{ route('learning.requests.store', $training) }}" class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+            <form method="POST" action="{{ route('learning.requests.store', $training) }}" class="detail-panel">
                 @csrf
-                <h3 class="text-xl font-extrabold text-slate-800">Daftar pelatihan</h3>
+                <h2 class="detail-section-title">Daftar pelatihan</h2>
                 <p class="mt-1 text-sm text-slate-500">Pendaftaran akan menunggu persetujuan atasan dan HRD.</p>
-            <div class="mt-6 grid gap-4 sm:grid-cols-2">
-                <label class="text-sm text-slate-500">Nama Calon Peserta
+            <div class="mt-5 grid gap-4">
+                <label class="text-sm font-semibold text-slate-600">Nama calon peserta
                     <input name="candidate_name" value="{{ old('candidate_name', auth()->user()->name) }}" required class="mt-1 w-full rounded-xl border-slate-200">
                 </label>
-                <label class="text-sm text-slate-500">NIK Pengusul
+                <label class="text-sm font-semibold text-slate-600">NIK pengusul
                     <input value="{{ auth()->user()->nik }}" readonly class="mt-1 w-full rounded-xl border-slate-200 bg-slate-50">
                 </label>
-                <label class="text-sm text-slate-500 sm:col-span-2">Bagian
+                <label class="text-sm font-semibold text-slate-600">Bagian
                     <input name="unit_kerja" value="{{ old('unit_kerja', auth()->user()->unit_kerja) }}" class="mt-1 w-full rounded-xl border-slate-200">
                 </label>
                 @if ($training->type === 'external')
-                    <label class="text-sm text-slate-500 sm:col-span-2">Estimasi Harga (Rupiah)
+                    <label class="text-sm font-semibold text-slate-600">Estimasi harga (Rupiah)
                         <input name="estimated_price" type="number" min="0" step="1" value="{{ old('estimated_price') }}" required class="mt-1 w-full rounded-xl border-slate-200">
                     </label>
                 @endif
             </div>
                 <button
                     @disabled(! $training->isRegistrationOpen())
-                    class="mt-6 w-full rounded-full bg-amber-400 px-5 py-3 font-bold text-slate-900 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:hover:bg-slate-200 sm:w-auto">
-                    Daftar Sekarang <span aria-hidden="true">→</span>
+                    class="detail-submit">
+                    Daftar sekarang <span aria-hidden="true">→</span>
                 </button>
                 @if (! $training->hasFixedDate())
                     <p class="mt-3 text-xs font-semibold text-slate-500">Tombol aktif setelah HRD menetapkan tanggal pasti pelatihan.</p>
@@ -134,5 +154,8 @@
                 @endif
             </form>
         @endif
+        </aside>
+        </div>
     </div>
+</div>
 </x-dashboard-layout>

@@ -145,8 +145,8 @@
     <title>{{ $title }} · {{ config('app.name', 'Learning & Development') }}</title>
 
     <!-- Favicon -->
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-dagsap.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/logo-dagsap.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/dagsapLogo.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/dagsapLogo.png') }}">
 
     <!-- PWA: wajib ada di SEMUA halaman (termasuk dashboard) supaya Safari iOS
          menganggap halaman ini standalone saat dibuka dari Home Screen, dan
@@ -173,29 +173,34 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="font-sans antialiased bg-[#eef3fb] text-slate-700">
+<body class="font-sans antialiased bg-[#eef1f5] text-slate-700">
     <div class="min-h-screen lg:flex">
 
         <!-- Sidebar -->
-        <aside x-data="{ open: false, closed: { Training: false, Development: false, Administrasi: false } }" class="lg:w-72 lg:flex-shrink-0">
+        <aside x-data="{ closed: { Training: false, Development: false, Administrasi: false } }" class="lg:w-[276px] lg:flex-shrink-0">
             <!-- Mobile top bar with toggle -->
-            <div class="lg:hidden flex items-center justify-between bg-white px-4 py-3 shadow-sm">
+            <div class="lg:hidden flex items-center justify-between bg-white border-b border-slate-200 px-4 py-3 text-slate-900">
                 <a href="{{ $dashboardRoute ? route($dashboardRoute) : '/' }}" class="flex items-center gap-2">
-                    <img src="{{ asset('images/logo-dagsap.png') }}" alt="PT Dagsap Endura Eatore" class="h-9 w-auto shrink-0">
-                    <span class="font-extrabold text-base text-slate-800 leading-tight">Learning &amp; Development</span>
+                    <img src="{{ asset('images/dagsapLogo.png') }}" alt="PT Dagsap Endura Eatore" class="h-9 w-14 shrink-0 object-contain opacity-95">
+                                        <span class="font-extrabold text-base leading-tight tracking-tight text-slate-900">Learning &amp; Development</span>
                 </a>
-                <button @click="open = !open" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100">
+                <button type="button" data-drawer-target="learning-sidebar" data-drawer-show="learning-sidebar" aria-controls="learning-sidebar" class="p-2 text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600/40">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
             </div>
 
-            <div :class="{ 'block': open, 'hidden': !open }" class="hidden lg:flex lg:h-screen lg:flex-col lg:overflow-hidden bg-white lg:sticky lg:top-0 px-6 py-8">
+            <div id="learning-sidebar" tabindex="-1" aria-labelledby="learning-sidebar-label" class="fixed top-0 left-0 z-40 h-screen w-[276px] -translate-x-full overflow-hidden border-r border-slate-200 bg-white px-5 py-7 text-slate-900 transition-transform lg:sticky lg:top-0 lg:translate-x-0 lg:flex lg:h-screen lg:flex-col lg:overflow-visible" aria-hidden="true">
+                <h2 id="learning-sidebar-label" class="sr-only">Navigasi utama</h2>
+                <button type="button" data-drawer-hide="learning-sidebar" aria-controls="learning-sidebar" class="absolute right-3 top-3 inline-flex items-center rounded-lg p-1.5 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:hidden">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                    <span class="sr-only">Tutup menu</span>
+                </button>
 
                 <!-- Logo -->
-                <a href="{{ $dashboardRoute ? route($dashboardRoute) : '/' }}" class="hidden lg:flex items-center gap-3 mb-10">
-                    <img src="{{ asset('images/logo-dagsap.png') }}" alt="PT Dagsap Endura Eatore" class="h-12 w-auto shrink-0">
-                    <span class="font-extrabold text-lg text-slate-800 leading-tight">Learning &amp;<br>Development</span>
-                </a>
+                <a href="{{ $dashboardRoute ? route($dashboardRoute) : '/' }}" class="hidden lg:flex items-center gap-3 mb-8 pb-6 border-b border-slate-200">
+                                    <img src="{{ asset('images/dagsapLogo.png') }}" alt="PT Dagsap Endura Eatore" class="h-9 w-14 shrink-0 object-contain opacity-95">
+                                    <span class="font-extrabold text-[15px] leading-tight tracking-tight text-slate-900">Learning &amp; Development</span>
+                                </a>
 
                 <!-- Nav -->
                 <nav class="space-y-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
@@ -215,7 +220,7 @@
                                 <button type="button"
                                         @click="closed['{{ $currentGroup }}'] = !closed['{{ $currentGroup }}']"
                                         :aria-expanded="!closed['{{ $currentGroup }}']"
-                                        class="flex w-full items-center justify-between px-4 pb-1 pt-6 text-[11px] font-bold uppercase tracking-widest text-slate-400 transition hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                                        class="flex w-full items-center justify-between px-1 pb-1 pt-6 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-slate-400 transition hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40">
                                     <span>{{ $currentGroup }}</span>
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="h-3.5 w-3.5 transition-transform" :class="closed['{{ $currentGroup }}'] ? '-rotate-90' : ''"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
                                 </button>
@@ -223,8 +228,8 @@
                         @endif
                         <a href="{{ $item['route'] ? route($item['route']) : '#' }}"
                            x-show="!closed['{{ $item['group'] ?? '' }}']"
-                           class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition
-                                  {{ $active ? 'bg-blue-50 text-blue-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700' }}">
+                           class="flex items-center gap-3 px-3 py-2.5 rounded-md text-[13px] font-semibold transition overflow-visible
+                                  {{ $active ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                             <span class="relative {{ $active ? 'text-blue-600' : 'text-slate-400' }}">
                                 @if ($pendingCount > 0)
                                     <span class="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] leading-4 font-bold text-center">
@@ -273,13 +278,13 @@
                     
                 </nav>
 
-                <div class="mt-10 pt-6 border-t border-slate-100">
+                <div class="mt-auto pt-6 border-t border-slate-200">
                     {{-- Ganti password akun sendiri. Disembunyikan saat HRD "masuk sebagai"
                          (diblokir di BlockWhileImpersonating). --}}
                     @unless (session('impersonator_id'))
                         <a href="{{ route('account.password.edit') }}"
-                           class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition
-                                  {{ request()->routeIs('account.password.*') ? 'bg-blue-50 text-blue-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700' }}">
+                           class="flex items-center gap-3 px-2 py-2.5 rounded-sm text-[13px] font-semibold transition
+                                  {{ request()->routeIs('account.password.*') ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5"><circle cx="8" cy="15" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="m10.5 12.5 8-8M16 6l2 2M19 3l2 2"/></svg>
                             Ganti Password
                         </a>
@@ -288,7 +293,7 @@
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit"
-                                class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-500 hover:bg-red-50 hover:text-red-600 transition w-full">
+                                class="flex w-full items-center gap-3 px-2 py-2.5 rounded-sm text-[13px] font-semibold text-slate-600 hover:bg-red-50 hover:text-red-600 transition">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 17l5-5-5-5"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12H9"/></svg>
                             Keluar
                         </button>
@@ -304,33 +309,40 @@
             {{-- Banner "Masuk sebagai": tampil selama HRD memakai akun orang lain.
                  Lihat ImpersonationController. Style inline supaya tidak butuh rebuild. --}}
             @if (session('impersonator_id'))
-                <div style="position:sticky; top:0; z-index:60; background:#b45309; color:#fff; padding:10px 20px; font-size:13px;
-                            display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
-                    <span>
-                        <b>Mode HRD:</b> kamu sedang masuk sebagai <b>{{ auth()->user()->name }}</b> ({{ ucfirst(auth()->user()->role) }}).
+                <div style="position:sticky; top:0; z-index:60; background:linear-gradient(90deg,#b45309 0%,#c2410c 100%); color:#fff; padding:8px 16px; font-size:12.5px; line-height:1.4;
+                            display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px;
+                            box-shadow:0 6px 20px -12px rgba(120,53,15,.75);">
+                    <span style="display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 10px;">
+                        <span style="display:inline-flex; align-items:center; gap:6px; font-size:10.5px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:#fde68a;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+                            Mode HRD
+                        </span>
+                        <span style="font-weight:600;">
+                            Masuk sebagai <b>{{ auth()->user()->name }}</b> ({{ ucfirst(auth()->user()->role) }}).
+                        </span>
                         @if (config('impersonate.readonly', true))
-                            Mode lihat saja &mdash; aksi yang mengubah data dinonaktifkan.
+                            <span style="color:#fef3c7;">Mode lihat saja &mdash; aksi yang mengubah data dinonaktifkan.</span>
                         @else
-                            Perubahan data tercatat atas nama akun ini (ditandai "oleh HRD" di Audit Log).
-                        @endif
-                        @if (session('impersonate_blocked'))
-                            <span style="display:block; margin-top:4px; background:rgba(0,0,0,.2); padding:4px 10px; border-radius:8px;">
-                                {{ session('impersonate_blocked') }}
-                            </span>
+                            <span style="color:#fef3c7;">Aksi tercatat atas nama akun ini di Audit Log.</span>
                         @endif
                     </span>
                     <form method="POST" action="{{ route('impersonate.leave') }}" style="margin:0;">
                         @csrf
-                        <button type="submit" style="background:#fff; color:#92400e; font-weight:700; border:0; border-radius:10px; padding:7px 14px; cursor:pointer;">
+                        <button type="submit" style="background:#fff; color:#7c2d12; font-weight:700; font-size:12px; border:0; border-radius:9999px; padding:6px 12px; cursor:pointer; white-space:nowrap;">
                             Kembali ke akun HRD
                         </button>
                     </form>
+                    @if (session('impersonate_blocked'))
+                        <span style="flex-basis:100%; background:rgba(0,0,0,.22); color:#fff7ed; padding:5px 10px; border-radius:8px; font-size:11.5px;">
+                            {{ session('impersonate_blocked') }}
+                        </span>
+                    @endif
                 </div>
             @endif
 
-            <header class="relative z-30 bg-white/70 backdrop-blur border-b border-slate-100 px-5 sm:px-8 py-5 flex items-center justify-between gap-4">
+            <header class="sticky top-0 z-30 bg-white/70 px-5 sm:px-8 py-5 flex items-center justify-between gap-4 backdrop-blur-xl border-b border-white/60 shadow-[0_8px_24px_-18px_rgba(16,24,40,0.35)]">
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-extrabold text-slate-800">{{ $title }}</h1>
+                    <h1 class="font-['Manrope'] text-2xl sm:text-3xl font-extrabold tracking-[-0.04em] text-[#101828]">{{ $title }}</h1>
                     {{--
                         Badge periode penilaian aktif - lihat App\Support\ActivePeriod.
                         Ditaruh di layout (bukan per-halaman dashboard) supaya SEMUA
@@ -339,7 +351,7 @@
                         kalau periode tahun lalu belum ditutup HRD (jadi bukan berarti
                         sistem "salah tahun", memang sengaja belum ditutup).
                     --}}
-                    <p class="text-xs text-slate-400 mt-0.5 flex items-center gap-1">
+                    <p class="mt-1 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3 h-3"><rect x="3" y="4" width="18" height="18" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 2v4M8 2v4M3 10h18"/></svg>
                         Periode Penilaian {{ \App\Support\ActivePeriod::year() }}
                     </p>
@@ -422,12 +434,16 @@
                         {{-- Pakai dispatchEvent langsung (bukan Alpine @click="$dispatch(...)")
                              karena tombol ini tidak berada di dalam elemen ber-x-data manapun,
                              jadi magic $dispatch Alpine tidak tersedia di sini. --}}
-                        <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-signature-edit'))" title="Edit Tanda Tangan"
+                        <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-signature-edit'))" data-tooltip-target="tooltip-signature" data-tooltip-placement="bottom"
                                 class="p-2.5 rounded-xl text-slate-500 hover:bg-slate-100 transition">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6.586-6.586a2 2 0 1 1 2.828 2.828L11.828 13.828a4 4 0 0 1-1.414.943l-3.114 1.2 1.2-3.114A4 4 0 0 1 9 11ZM5 19h14" />
                             </svg>
                         </button>
+                        <div id="tooltip-signature" role="tooltip" class="tooltip invisible absolute z-10 inline-block rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white opacity-0 shadow-sm">
+                            Edit tanda tangan
+                            <div class="tooltip-arrow" data-popper-arrow></div>
+                        </div>
                     @endif
 
                     @if (auth()->user()->role === 'hrd' && ! session('impersonator_id'))
@@ -439,13 +455,33 @@
                         </button>
                     @endif
 
-                    <div class="flex items-center gap-3 pl-3 sm:pl-4 border-l border-slate-200">
-                        <div class="text-right hidden sm:block">
-                            <p class="text-sm font-bold text-slate-800 leading-tight">{{ auth()->user()->name }}</p>
-                            <p class="text-xs text-slate-400 leading-tight">{{ $roleLabel }}</p>
-                        </div>
-                        <div class="w-10 h-10 rounded-full bg-blue-600 text-white grid place-items-center font-bold text-sm shrink-0">
-                            {{ $initials ?: '?' }}
+                    <div class="relative flex items-center gap-3 border-l border-slate-200 pl-3 sm:pl-4">
+                        <button id="profile-menu-button" data-dropdown-toggle="profile-menu" data-dropdown-placement="bottom-end" type="button" class="flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500" aria-expanded="false">
+                            <span class="text-right hidden sm:block">
+                                <span class="block text-sm font-bold leading-tight text-slate-800">{{ auth()->user()->name }}</span>
+                                <span class="block text-xs leading-tight text-slate-400">{{ $roleLabel }}</span>
+                            </span>
+                            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-600 text-sm font-bold text-white">
+                                {{ $initials ?: '?' }}
+                            </span>
+                            <svg class="hidden h-4 w-4 text-slate-400 sm:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div id="profile-menu" class="z-50 hidden w-56 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white text-sm shadow-xl">
+                            <div class="px-4 py-3">
+                                <p class="font-semibold text-slate-900">{{ auth()->user()->name }}</p>
+                                <p class="truncate text-xs text-slate-500">{{ $roleLabel }}</p>
+                            </div>
+                            <ul class="py-2 text-slate-600" aria-labelledby="profile-menu-button">
+                                @unless (session('impersonator_id'))
+                                    <li><a href="{{ route('account.password.edit') }}" class="block px-4 py-2 hover:bg-slate-50 hover:text-blue-600">Ganti password</a></li>
+                                @endunless
+                                <li><a href="{{ route('notifications.index') }}" class="block px-4 py-2 hover:bg-slate-50 hover:text-blue-600">Semua notifikasi</a></li>
+                            </ul>
+                            <div class="py-2">
+                                <form method="POST" action="{{ route('logout') }}">@csrf
+                                    <button type="submit" class="w-full px-4 py-2 text-left text-red-600 hover:bg-red-50">Keluar</button>
+                                </form>
+                            </div>
                         </div>
                     </div>
                 </div>

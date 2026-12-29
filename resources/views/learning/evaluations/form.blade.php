@@ -7,6 +7,7 @@
 @endphp
 
 <x-dashboard-layout title="Form Evaluasi Pelatihan">
+    <div class="learning-ui">
     <div class="mx-auto max-w-5xl space-y-5">
         <a href="{{ route('learning.evaluations.index') }}" class="text-sm font-semibold text-blue-600">← Kembali ke Evaluasi Pelatihan</a>
 
@@ -18,7 +19,7 @@
         <section class="rounded-3xl bg-white p-6 shadow-sm">
             <div class="grid gap-4 sm:grid-cols-[160px_1fr_220px] sm:items-center">
                 <div class="flex items-center gap-3">
-                    <img src="{{ asset('images/logo-dagsap.png') }}" alt="Logo PT. Dagsap Endura Eatore" class="h-14 w-auto">
+                    <img src="{{ asset('images/dagsapLogo.png') }}" alt="Logo PT. Dagsap Endura Eatore" class="h-14 w-auto">
                     <p class="text-[11px] font-bold uppercase leading-tight text-slate-600">PT. Dagsap<br>Endura Eatore</p>
                 </div>
                 <h1 class="text-center text-xl font-extrabold uppercase tracking-wide text-slate-900">Form<br>Evaluasi Pelatihan</h1>
@@ -83,6 +84,9 @@
                                 <th class="px-3 py-2">Rencana Kerja</th>
                                 <th class="w-32 px-3 py-2">Target Realisasi</th>
                                 <th class="w-48 px-3 py-2">Realisasi (atasan)</th>
+                                @if ($canEdit)
+                                    <th class="w-20 px-3 py-2"><span class="sr-only">Aksi</span></th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody>
@@ -100,6 +104,12 @@
                                         <p x-show="!row.realization" class="text-xs italic">Diisi atasan</p>
                                         <p x-show="row.realization" x-text="row.realization" class="whitespace-pre-line text-xs"></p>
                                     </td>
+                                    @if ($canEdit)
+                                        <td class="px-3 py-3 text-right">
+                                            <button type="button" @click="remove(index)" x-show="rows.length > 1"
+                                                    class="text-xs font-semibold text-red-600">Hapus</button>
+                                        </td>
+                                    @endif
                                 </tr>
                             </template>
                         </tbody>
@@ -164,4 +174,5 @@
             @endif
         </form>
     </div>
+</div>
 </x-dashboard-layout>

@@ -6,6 +6,7 @@
         $keysJs = '[' . $groups->pluck('key')->map(fn ($key) => "'" . $key . "'")->implode(',') . ']';
     @endphp
 
+    <div class="learning-ui">
     <div x-data="{
         open: {!! $openJs !!},
         keys: {!! $keysJs !!},
@@ -13,18 +14,18 @@
         openAll() { this.keys.forEach(key => this.open[key] = true); },
         closeAll() { this.keys.forEach(key => this.open[key] = false); }
     }" class="mx-auto max-w-6xl space-y-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
+        <section class="lu-masthead">
             <div>
-                <p class="text-sm font-semibold text-blue-600">Learning &amp; Development</p>
-                <h1 class="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">Kelola Training</h1>
-                <p class="mt-1 text-sm text-slate-500">Kelola pelatihan, peserta, dan evaluasi per bulan pelaksanaan.</p>
+                <p class="lu-kicker">Learning / HRD workspace</p>
+                <h1 class="mt-2">Kelola training yang berjalan.</h1>
+                <p class="mt-2 text-sm">Pantau jadwal, peserta, dan pengajuan dalam satu alur.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('admin.learning.requests') }}" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-600">Pengajuan</a>
-                <a href="{{ route('admin.learning.import') }}" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:border-emerald-300">Import Jadwal</a>
-                <a href="{{ route('admin.learning.create') }}" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Buat Training</a>
+                <a href="{{ route('admin.learning.requests') }}" class="lu-action lu-action-ghost">Pengajuan</a>
+                <a href="{{ route('admin.learning.import') }}" class="lu-action lu-action-ghost">Import jadwal</a>
+                <a href="{{ route('admin.learning.create') }}" class="lu-action lu-action-solid">Buat training</a>
             </div>
-        </div>
+        </section>
 
         @if (session('success'))
             <div class="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ session('success') }}</div>
@@ -33,14 +34,14 @@
             <div class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">{{ session('error') }}</div>
         @endif
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <dl class="lu-strip" aria-label="Ringkasan pelatihan">
             @foreach (['aktif' => 'Training aktif', 'mendatang' => 'Mendatang', 'menunggu' => 'Menunggu approval', 'kuota_penuh' => 'Kuota penuh', 'dibatalkan' => 'Dibatalkan'] as $key => $label)
-                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <p class="text-xs text-slate-400">{{ $label }}</p>
-                    <p class="mt-1 text-2xl font-extrabold text-slate-800">{{ $stats[$key] }}</p>
+                <div>
+                    <dt>{{ $label }}</dt>
+                    <dd>{{ $stats[$key] }}</dd>
                 </div>
             @endforeach
-        </div>
+        </dl>
 
         <div class="flex items-center justify-between gap-3 border-b border-slate-200">
             <nav class="flex min-w-0 gap-2 overflow-x-auto pb-2" aria-label="Status pelatihan">
@@ -53,14 +54,14 @@
             </div>
         </div>
 
-        <form method="GET" action="{{ route('admin.learning.index') }}" x-data="{ filters: false }" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <form method="GET" action="{{ route('admin.learning.index') }}" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="flex flex-wrap items-center gap-3">
                 <input name="q" value="{{ $search }}" placeholder="Cari judul pelatihan..." aria-label="Cari judul pelatihan" x-on:input.debounce.500ms="$el.form.requestSubmit()" class="min-w-0 flex-1 rounded-xl border-slate-200 focus:border-blue-500 focus:ring-blue-500">
-                <div class="relative shrink-0" @click.outside="filters = false">
-                    <button type="button" @click="filters = !filters" :aria-expanded="filters" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                <div class="relative shrink-0">
+                    <button id="admin-catalog-filter-button" data-dropdown-toggle="admin-catalog-filter-menu" data-dropdown-placement="bottom-end" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                         Filter <span aria-hidden="true" class="text-xs">▾</span>
                     </button>
-                    <div x-show="filters" x-cloak x-transition class="absolute right-0 z-20 mt-2 w-56 rounded-2xl border border-slate-100 bg-white p-4 shadow-xl">
+                    <div id="admin-catalog-filter-menu" class="z-20 hidden w-56 rounded-2xl border border-slate-100 bg-white p-4 shadow-xl">
                         <label class="block text-xs font-semibold text-slate-400">Jenis
                             <select name="type" onchange="this.form.requestSubmit()" class="mt-1 w-full rounded-xl border-slate-200 text-sm">
                                 <option value="all" @selected($type === 'all')>Semua jenis</option>
@@ -82,7 +83,7 @@
 
         @if ($groups->isEmpty())
             <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-                <div class="mx-auto grid h-12 w-12 place-items-center rounded-full bg-blue-50 text-blue-600" aria-hidden="true">⌕</div>
+                <div class="mx-auto grid h-12 w-12 place-items-center border border-slate-300 text-slate-700" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="h-5 w-5"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg></div>
                 <p class="mt-3 font-bold text-slate-700">{{ $filtering ? 'Tidak ada pelatihan yang cocok.' : 'Belum ada training.' }}</p>
                 <p class="mt-1 text-sm text-slate-500">Coba ubah kata kunci atau filter.</p>
             </div>
@@ -97,4 +98,5 @@
             </div>
         @endif
     </div>
+</div>
 </x-dashboard-layout>

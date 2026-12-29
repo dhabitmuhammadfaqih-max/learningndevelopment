@@ -223,7 +223,7 @@ class LearningController extends Controller
 
     public function storeFeedback(Request $request, LearningTraining $training)
     {
-        abort_unless($this->hasCompletedTraining($training), 403);
+        abort_unless($this->canSubmitFeedback($training), 403);
 
         $data = $request->validate([
             'rating_material' => ['required', 'integer', 'between:1,5'],
@@ -278,6 +278,12 @@ class LearningController extends Controller
         }
         $material->delete();
         return back()->with('success', 'Materi berhasil dihapus.');
+    }
+
+    private function canSubmitFeedback(LearningTraining $training): bool
+    {
+        return $training->hasEnded()
+            && $this->canAccessTrainingContent($training);
     }
 
     private function hasCompletedTraining(LearningTraining $training): bool

@@ -1,4 +1,5 @@
 <x-dashboard-layout title="Materi dan Evaluasi Training">
+    <div class="learning-ui">
     <div class="mx-auto max-w-5xl space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -39,4 +40,5 @@
             <div class="mt-4 space-y-3">@forelse($training->feedbacks as $feedback)<div class="rounded-xl bg-slate-50 p-4 text-sm"><p class="font-semibold text-slate-700">{{ $feedback->user->name ?? '-' }} · Materi {{ $feedback->rating_material }}/5 · Instruktur {{ $feedback->rating_trainer }}/5</p><p class="mt-1 text-slate-500">{{ $feedback->comment ?: 'Tanpa komentar.' }}</p></div>@empty<p class="text-sm text-slate-400">Belum ada evaluasi.</p>@endforelse</div>
         </section>
     </div>
+</div>
 </x-dashboard-layout>

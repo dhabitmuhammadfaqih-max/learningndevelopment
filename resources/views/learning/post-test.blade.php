@@ -1,9 +1,17 @@
 <x-dashboard-layout title="Post Test Training">
+    <div class="learning-ui">
     <div class="mx-auto max-w-3xl space-y-5">
-        <a href="{{ route('learning.show', $training) }}" class="text-sm font-semibold text-blue-600">← Kembali ke training</a>
-        <section class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-            <h2 class="text-xl font-extrabold text-slate-800">Evaluasi Trainer</h2>
-            <p class="mt-1 text-sm text-slate-500">Nilai materi dan trainer sebelum mengirim post test.</p>
+        <a href="{{ route('learning.show', $training) }}" class="detail-back">← Kembali ke training</a>
+        <div data-accordion="collapse" data-active-classes="bg-blue-50 text-blue-700" data-inactive-classes="text-slate-600">
+        <section class="lu-panel">
+            <h2 id="post-test-rating-heading">
+                <button type="button" data-accordion-target="#post-test-rating-body" aria-expanded="true" aria-controls="post-test-rating-body"
+                        class="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-2 text-left">
+                    <span><span class="block detail-section-title">Evaluasi trainer</span><span class="mt-1 block text-sm font-normal text-slate-500">Nilai materi dan trainer sebelum mengirim post test.</span></span>
+                    <svg data-accordion-icon class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+                </button>
+            </h2>
+            <div id="post-test-rating-body" aria-labelledby="post-test-rating-heading">
             <form method="POST" action="{{ route('learning.feedback.store', $training) }}" class="mt-4 space-y-4">
                 @csrf
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -17,14 +25,16 @@
                 <textarea name="comment" maxlength="2000" placeholder="Komentar tentang trainer (opsional)" class="w-full rounded-xl border-slate-200">{{ old('comment', $myFeedback?->comment) }}</textarea>
                 <button class="rounded-full bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-700">Simpan evaluasi trainer</button>
             </form>
+            </div>
         </section>
 
-        <section class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-            <h1 class="text-2xl font-extrabold text-slate-800">Post Test: {{ $training->title }}</h1>
+        <section class="lu-panel">
+            <p class="lu-kicker text-blue-600">Assessment</p>
+            <h1 class="mt-2 text-2xl font-extrabold text-slate-900">Post-test: {{ $training->title }}</h1>
             <p class="mt-2 text-sm text-slate-500">Jawab semua pertanyaan. Jawaban terbaru menggantikan hasil sebelumnya.</p>
 
             @if (session('success'))
-                <div class="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ session('success') }}</div>
+                <div class="mt-4 flex items-center rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800" role="alert">{{ session('success') }}</div>
             @endif
 
             @if ($attempt)
@@ -52,5 +62,7 @@
                 <button class="rounded-full bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700">Kirim Post Test</button>
             </form>
         </section>
+        </div>
     </div>
+</div>
 </x-dashboard-layout>

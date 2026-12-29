@@ -6,16 +6,14 @@
     $names = $trainers->isNotEmpty() ? $trainers : collect([$training->creator?->name ?: 'Penyelenggara']);
 @endphp
 
-<article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-6">
+<article class="catalog-row px-4 py-5 sm:px-5" data-reveal>
     <div class="flex items-start gap-4">
-        <div class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-600" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-7 w-7"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path stroke-linecap="round" d="M4 5.5V19M8 7h8M8 11h8"/></svg>
-        </div>
+        <x-learning.training-cover :training="$training" variant="thumb" />
         <div class="min-w-0 flex-1">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
                     <div class="mb-1 flex flex-wrap items-center gap-1.5">
-                        <span class="inline-flex rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-700">{{ $training->type }}</span>
+                        <span class="inline-flex border border-slate-300 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[.16em] text-slate-700">{{ $training->type }}</span>
                         @if ($training->is_draft)
                             <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">Draft</span>
                         @endif
@@ -23,7 +21,7 @@
                             <span class="inline-flex rounded-full bg-red-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700">Dibatalkan: {{ $training->cancel_reason }}</span>
                         @endif
                     </div>
-                    <h3 class="truncate text-lg font-extrabold text-slate-900 sm:text-xl">{{ $training->title }}</h3>
+                    <h3 class="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{{ $training->title }}</h3>
                     <p class="mt-1 text-xs text-slate-500">Mulai: {{ $training->hasFixedDate() ? $training->start_date->format('d.m.Y') : $training->dateLabel() }}</p>
                 </div>
                 <div x-data="{
